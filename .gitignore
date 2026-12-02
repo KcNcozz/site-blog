@@ -1,8 +1,9 @@
 # 依赖
 node_modules
 
-# VitePress 缓存（注意：docs/ 是 GitHub Pages 发布目录，必须保留，不要忽略）
+# VitePress 缓存与发布产物
 .vitepress/cache
+/docs/
 
 # 打包分析报告
 stats.html
