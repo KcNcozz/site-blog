@@ -2541,7 +2541,7 @@ useLayoutEffect(() => {
 - `initialArg`: 默认值
 - `init`: 可选的惰性初始化函数；React 使用 `init(initialArg)` 的返回值作为初始 state
 
-![useReducer](/assert/react-image/useReducer.png)
+![useReducer](https://files.seeusercontent.com/2026/10/31/v9qX/40352c6d20f3f2127a91.png)
 
 示例:
 

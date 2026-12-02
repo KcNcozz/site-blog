@@ -1786,7 +1786,7 @@ show session status  like 'Com_______';
 
 慢查询日志记录了所有执行时间超过指定参数(`long_query_time`, 单位:秒, 默认10秒)的所有SQL语句的日志. MySQL的慢查询日志默认没有开启, 需要在MySQL的配置文件(`/etc/my.cnf`)中配置如下信息:
 
-```txt
+```text
 # 开启MySQL慢日志查询开关
 slow_query_log=1
 

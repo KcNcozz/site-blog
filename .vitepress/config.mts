@@ -37,7 +37,10 @@ export default defineConfig({
     ],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:title", content: knowledgeConfig.site.title }],
-    ["meta", { property: "og:description", content: knowledgeConfig.site.description }],
+    [
+      "meta",
+      { property: "og:description", content: knowledgeConfig.site.description },
+    ],
   ],
   // 站点地图 SEO
   sitemap: {
@@ -123,8 +126,8 @@ export default defineConfig({
         text: "后端",
         items: [
           {
-            text: "nestjs",
-            link: "/src/backend/TS后端/nestjs-xmzs.md",
+            text: "NestJS",
+            link: "/src/backend/TS后端/NestJS.md",
           },
           {
             text: "Go",
@@ -152,20 +155,12 @@ export default defineConfig({
         text: "AI",
         items: [
           {
-            text: "Langchain-听课总结",
-            link: "/src/AI/Langchain/Langchain-自己总结的.md",
+            text: "langchain-py",
+            link: "/src/AI/Langchain/langchain-for-py.md",
           },
           {
-            text: "Langchain",
-            link: "/src/AI/Langchain/Langchain.md",
-          },
-          {
-            text: "RAG",
-            link: "/src/AI/Langchain/RAG.md",
-          },
-          {
-            text: "Agent",
-            link: "/src/AI/Langchain/Agent.md",
+            text: "langchain-ts",
+            link: "/src/AI/Langchain/langchain-for-ts.md",
           },
         ],
       },
@@ -290,12 +285,8 @@ export default defineConfig({
               text: "TS",
               items: [
                 {
-                  text: "nestjs-xmzs",
-                  link: "/src/backend/TS后端/nestjs-xmzs.md",
-                },
-                {
-                  text: "nestjs-alex",
-                  link: "/src/backend/TS后端/nestjs-Alex.md",
+                  text: "NestJS 基础与实践",
+                  link: "/src/backend/TS后端/NestJS.md",
                 },
               ],
             },
@@ -402,20 +393,12 @@ export default defineConfig({
           text: "AI",
           items: [
             {
-              text: "Langchain",
-              link: "/src/AI/Langchain/Langchain.md",
+              text: "langchain-py",
+              link: "/src/AI/Langchain/langchain-for-py.md",
             },
             {
-              text: "Langchain自己总结的",
-              link: "/src/AI/Langchain/Langchain-自己总结的.md",
-            },
-            {
-              text: "RAG",
-              link: "/src/AI/Langchain/RAG.md",
-            },
-            {
-              text: "Agent",
-              link: "/src/AI/Langchain/Agent.md",
+              text: "langchain-ts",
+              link: "/src/AI/Langchain/langchain-for-ts.md",
             },
           ],
         },

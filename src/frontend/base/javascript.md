@@ -643,7 +643,7 @@ user["age"]; // 使用方括号访问属性
 ```
 
 > 原型链：对象通过内部 `[[Prototype]]` 链接关联到另一个对象。由 `new Constructor()` 创建的实例，其 `[[Prototype]]` 通常指向 `Constructor.prototype`；可使用 `Object.getPrototypeOf()` 读取。`__proto__` 是历史访问器，不是每个实例都会新建的自有属性。
-> ![原型链](/assert/js-image/原型链.png)
+> ![原型链](https://files.seeusercontent.com/2026/10/31/cQ2y/1183524e8cf9806e0d21.png)
 
 ### this
 
@@ -697,7 +697,7 @@ obj.arrowFunc();
 ::: warning JavaScript 的 `this` 不能直接类比 Java
 普通函数的 `this` 由调用方式决定；箭头函数不创建自己的 `this`，而是从外层词法环境读取。`call`、`apply` 和 `bind` 可以为普通函数显式提供 `this`。
 :::
-![this](/assert/js-image/this.png)
+![this](https://files.seeusercontent.com/2026/10/31/eEp3/f4a443e641ad40ed3d30.png)
 
 ### 改变this指向
 

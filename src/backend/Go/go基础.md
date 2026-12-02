@@ -1695,14 +1695,14 @@ func main() {
 
 ## goroutine 与 GMP 调度模型
 
-![img.png](/assert/go-image/多线程.png)
+![img.png](https://files.seeusercontent.com/2026/10/31/Yx3f/97eb3cb0443b6847572a.png)
 
 - 多进程/多线程解决了堵塞问题
 - 进程/线程多的数量越多, 切换(`上下文切换`)成本就越大, 也就越浪费
 
-![img.png](/assert/go-image/线程.png)
+![img.png](https://files.seeusercontent.com/2026/10/31/0cXb/0f3a4f6141d9cb43d007.png)
 
-![img.png](/assert/go-image/线程与协程.png)
+![img.png](https://files.seeusercontent.com/2026/10/31/dM8b/62f636519e45cb5fba30.png)
 
 ### 什么是 goroutine
 
@@ -1947,11 +1947,11 @@ func main() {
 
 - 无缓冲channel
 
-![img.png](/assert/go-image/无缓冲channel.png)
+![img.png](https://files.seeusercontent.com/2026/10/31/1Fiq/3a805e5465e41989dc03.png)
 
 - 有缓冲channel
 
-![img.png](/assert/go-image/有缓冲channel.png)
+![img.png](https://files.seeusercontent.com/2026/10/31/4vgU/a156e75e835212e4d7bb.png)
 
 > 带缓冲的channel满时, 发送方会阻塞, 直到接收方读取数据腾出空间。
 

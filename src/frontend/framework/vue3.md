@@ -135,9 +135,9 @@ Vue 单文件组件（SFC）通常由以下顶层块组成，其中 `<script>` �
 
 - `Options`和`Composition`
 
-<img src="/assert/assets-heima/1696662197101-55d2b251-f6e5-47f4-b3f1-d8531bbf9279.gif" alt="1.gif" style="zoom:70%;border-radius:20px" /><img src="/assert/assets-heima/1696662200734-1bad8249-d7a2-423e-a3c3-ab4c110628be.gif" alt="2.gif" style="zoom:70%;border-radius:20px" />
+<img src="https://files.seeusercontent.com/2026/10/31/yNd4/014f66977f47f35b35b7.gif" alt="1.gif" style="zoom:70%;border-radius:20px" /><img src="https://files.seeusercontent.com/2026/10/31/G7kw/39af483d96a73ee4c88a.gif" alt="2.gif" style="zoom:70%;border-radius:20px" />
 
-<img src="/assert/assets-heima/1696662249851-db6403a1-acb5-481a-88e0-e1e34d2ef53a.gif" alt="3.gif" style="height:300px;border-radius:10px"  /> <img src="/assert/assets-heima/1696662256560-7239b9f9-a770-43c1-9386-6cc12ef1e9c0.gif" alt="4.gif" style="height:300px;border-radius:10px"  />
+<img src="https://files.seeusercontent.com/2026/10/31/X1df/d17f149286cb3a4d3b10.gif" alt="3.gif" style="height:300px;border-radius:10px"  /> <img src="https://files.seeusercontent.com/2026/10/31/soU3/bdc11bc7a9b4f15fc40a.gif" alt="4.gif" style="height:300px;border-radius:10px"  />
 
 > 说明：以上四张动图原创作者：大帅老猿
 
@@ -278,7 +278,7 @@ defineOptions({ name: "Person" });
 
 > 1. 在普通 JavaScript/TypeScript 中读写 `ref` 的值通常需要 `.value`；模板表达式会自动解包顶层 ref，因此模板中通常不写 `.value`。
 >
->    <img src="/assert/assets-heima/自动补充value.png" alt="自动补充value" style="zoom:50%;border-radius:20px" />
+>    <img src="https://files.seeusercontent.com/2026/10/31/pJu0/680950df36ca42290654.png" alt="自动补充value" style="zoom:50%;border-radius:20px" />
 >
 > 2. `reactive`重新分配一个新对象，会**失去**响应式（可以使用`Object.assign`去整体替换）。
 
@@ -569,7 +569,7 @@ const personList = ref<PersonItem[]>([
 
 计算属性作用：根据已有数据计算出新数据（和`Vue2`中的`computed`作用一致）。
 
-<img src="/assert/assets-heima/computed.gif" style="zoom:20%;" />
+<img src="https://files.seeusercontent.com/2026/10/31/Csv4/15aed6c7d98376a45170.gif" style="zoom:20%;" />
 
 ```vue
 <template>
@@ -1846,7 +1846,7 @@ Pinia 是 Vue 的状态管理库，用于在组件之外集中保存共享状态
 
 实现这个效果：
 
-<img src="/assert/assets-heima/pinia_example.gif" alt="pinia_example" style="zoom:30%;border:3px solid" />
+<img src="https://files.seeusercontent.com/2026/10/31/7Ynb/156fa18661fd780dfa36.gif" alt="pinia_example" style="zoom:30%;border:3px solid" />
 
 ### 5.1 搭建 Pinia 环境
 
@@ -2238,7 +2238,7 @@ export const useTalkStore = defineStore("talk", () => {
 
 **常见搭配形式：**
 
-<img src="/assert/assets-heima/image-20231119185900990.png" alt="image-20231119185900990" style="zoom:60%;" />
+<img src="https://files.seeusercontent.com/2026/10/31/p1vT/ae8ec65eef7ee4e5630d.png" alt="image-20231119185900990" style="zoom:60%;" />
 
 ### 6.1 通信方式-props
 

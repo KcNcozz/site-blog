@@ -605,7 +605,7 @@ const current = shallowRef(A);
 
 `provide`可以在祖先组件中指定我们想要提供给后代组件的数据或方法，而在任何后代组件中，我们都可以使用`inject`来接收 `provide`提供的数据或方法。
 
-![Provide/Inject](/assert/vue3-review/image.png)
+![Provide/Inject](https://files.seeusercontent.com/2026/10/31/sn0M/3cb33bc9d37df37e87a2.png)
 
 ```vue
 <!-- Ancestor.vue -->
@@ -1351,7 +1351,7 @@ export default defineConfig({
 2. 微任务示例：Promise reaction（`then`/`catch`/`finally`）、`queueMicrotask()` 和 `MutationObserver` 回调。
 
 Node.js 还提供 `process.nextTick()`。它使用 Node 自己的 next-tick 队列，不应直接等同于浏览器微任务；Node 会在事件循环的特定边界优先清空该队列，再处理 Promise 微任务。
-   ![alt text](/assert/vue3-review/rule.png)
+   ![alt text](https://files.seeusercontent.com/2026/10/31/8npW/56901c0b56f9a01e6b89.png)
 
 ```vue
 <!-- 输出结果是什么？ -->

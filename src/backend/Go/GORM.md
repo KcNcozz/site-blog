@@ -1,1385 +1,786 @@
-# 现代 GORM 学习指南：官方推荐写法优先
+# GORM 基础与常用操作
 
-> 面向人群：已经掌握 Go、HTTP、SQL 和常见后端分层，希望快速学会现代 GORM。  
-> 适用版本：GORM `v1.31.1`，示例以当前稳定版泛型 API 为主。
+面向 Go、Gin、MySQL 项目的 GORM 入门与日常查询参考。
 
-## 先说结论
+- **API 版本**：示例以 GORM 泛型 API 为主，要求 GORM v1.30.0 或以上版本。
+- **示例模型**：使用博客文章 `Article` 演示模型定义与增删改查。
+- **代码使用**：各代码块为独立片段，需要放入相应函数并补齐 `import`；数据操作示例假设已初始化 `db` 和 `ctx`。
+- **文档来源**：各主题附有对应的 GORM 官方文档链接。
 
-截至本文核对日期，GORM 最新稳定标签为 `v1.31.1`。虽然它通常被称作 GORM v2，但 Go module 标签仍然是 `v1.x`；不要误用旧版的 `github.com/jinzhu/gorm` 和 `v1.gorm.io` 文档。
+## 基础概念
 
-官方目前明确建议：
+### 对象与数据表的映射
 
-1. 新项目和重构代码优先使用 `gorm.G[T](db)` 泛型 API。
-2. 每次数据库操作都传入 `context.Context`。
-3. 查询值使用 `?` 占位符，不拼接用户输入。
-4. 多步写操作使用 `db.Transaction` 闭包。
-5. 更新时明确字段，理解 Go 零值处理。
-6. 查询单条记录使用 `First`/`Take`，不要对单个 struct 直接使用无限制 `Find`。
-7. 关联数据需要时显式 `Preload`，避免 N+1 查询。
-8. 新泛型 API 故意移除了容易产生歧义的 `Save` 和 `FirstOrCreate`。
+ORM 的核心是“对象与关系表之间的映射”：
 
-本文中的“官方行为”来自 GORM 官网；目录结构、生产迁移和测试策略属于在这些行为之上的工程建议，会特别标明。
+| Go 中的东西  | 数据库中的对应关系 |
+| ------------ | ------------------ |
+| 结构体类型   | 表                 |
+| 结构体字段   | 列                 |
+| 一个结构体值 | 一行记录           |
+| 结构体切片   | 多行记录           |
 
-> 版本提醒：部分官网教程片段仍把泛型 `Update`/`Delete` 写成只返回 `error`。当前稳定标签 `v1.31.1` 的正式接口中，`Update`、`Updates`、`Delete` 都返回 `(rowsAffected int, err error)`。本文以 `v1.31.1` 的官方标签源码和 API 为准。
+例如，一个 `Article` 值表示一篇文章，一组 `[]Article` 表示多篇文章。
 
-## 目录
+参考：[官方文档：模型定义](https://gorm.io/zh_CN/docs/models.html)。
 
-1. [GORM 的正确心智模型](#一gorm-的正确心智模型)
-2. [安装与数据库连接](#二安装与数据库连接)
-3. [模型与数据库约束](#三模型与数据库约束)
-4. [泛型 API CRUD](#四泛型-api-crud)
-5. [最容易出错的更新操作](#五最容易出错的更新操作)
-6. [错误处理](#六错误处理)
-7. [关联与 Preload](#七关联与-preload)
-8. [事务](#八事务)
-9. [迁移策略](#九迁移策略)
-10. [Repository 与 Service 分层](#十repository-与-service-分层)
-11. [Context、超时与并发](#十一context超时与并发)
-12. [安全、日志与性能](#十二安全日志与性能)
-13. [测试策略](#十三测试策略)
-14. [GORM CLI 与代码生成](#十四gorm-cli-与代码生成)
-15. [两小时学习路线](#十五两小时学习路线)
-16. [最终速查表](#十六最终速查表)
+### 框架与数据库的职责
 
----
+GORM 与 Gin、Viper、MySQL 的职责如下：
 
-## 一、GORM 的正确心智模型
+| 工具  | 职责                                           |
+| ----- | ---------------------------------------------- |
+| Viper | 读取端口、数据库地址等配置                     |
+| Gin   | 接收 HTTP 请求，返回 HTTP 响应                 |
+| GORM  | 把 Go 中的数据库操作转换成 SQL，并处理查询结果 |
+| MySQL | 实际保存数据                                   |
 
-### 1. `*gorm.DB` 不是 Java 的单个 Session
-
-```go
-db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-```
-
-`db` 是长期复用的数据库句柄，底层连接池由 Go 的 `database/sql` 管理。通常在应用启动时创建一次，并注入 Repository；不要每个请求都重新 `gorm.Open`。
+一次查询请求可以这样理解：
 
 ```text
-HTTP Handler
-    ↓ context
-Service
-    ↓
-Repository
-    ↓
-*gorm.DB（长期复用）
-    ↓
-database/sql 连接池
-    ↓
-PostgreSQL / MySQL
+浏览器请求查询文章
+       ↓
+Gin 接收请求
+       ↓
+使用 GORM 查询
+       ↓
+MySQL 执行 SQL，返回数据
+       ↓
+GORM 把结果转换成 Go 结构体
+       ↓
+Gin 把结构体转换成 JSON 返回
 ```
 
-事务中的 `tx *gorm.DB` 是例外：事务开始后，事务内所有操作必须使用 `tx`，不能误用外层 `db`。
+## API 风格
 
-### 2. 泛型 API 的作用
+当前文档同时展示传统 API 和泛型 API。
+
+**泛型 API 从 GORM v1.30.0 开始提供，官方建议新项目优先使用它。两套 API 都受支持。**
+
+### 传统 API
 
 ```go
-user, err := gorm.G[User](db).
-    Where("id = ?", id).
+var article Article
+
+err := db.Where("id = ?", 1).First(&article).Error
+```
+
+特点：
+
+- 通过指针传入接收查询结果的变量。
+- 执行操作后，通常通过返回结果的 `.Error` 获取错误。
+
+### 泛型 API
+
+```go
+article, err := gorm.G[Article](db).
+    Where("id = ?", 1).
     First(ctx)
 ```
 
-- `User` 决定查询模型和返回类型。
-- `db` 提供连接、配置和插件。
-- `Where` 构建 SQL 条件。
-- `First(ctx)` 执行 SQL，并直接返回 `(User, error)`。
+从左到右理解：
 
-它比传统写法更符合普通 Go 错误处理：
+| 部分                  | 意思                        |
+| --------------------- | --------------------------- |
+| `db`                  | 数据库操作入口              |
+| `gorm.G[Article](db)` | 指定操作的是 `Article` 模型 |
+| `Where(...)`          | 添加查询条件                |
+| `First(ctx)`          | 执行查询，取一条记录        |
+| `article`             | 查询得到的文章              |
+| `err`                 | 查询过程中出现的错误        |
 
-```go
-// 泛型 API：新代码优先
-user, err := gorm.G[User](db).Where("id = ?", id).First(ctx)
-
-// 传统 API：旧项目中仍然常见
-var user User
-err := db.WithContext(ctx).Where("id = ?", id).First(&user).Error
-```
-
-两套 API 可以在同一个项目中共存。连接配置、连接池、迁移和事务入口仍然会直接使用 `*gorm.DB`。
-
-### 3. GORM 不替代 SQL
-
-学习 GORM 时必须能够预测大致 SQL：
+`ctx` 的类型是 `context.Context`，可以携带取消信号、超时等信息。在独立程序中可以先写：
 
 ```go
-users, err := gorm.G[User](db).
-    Where("active = ?", true).
-    Order("id DESC").
-    Limit(20).
-    Find(ctx)
+import "context"
+
+// 放在函数内。
+ctx := context.Background()
 ```
 
-大致对应：
+后续示例统一使用泛型 API。阅读传统代码时，重点留意两套 API 获取结果和错误的方式不同。
 
-```sql
-SELECT *
-FROM users
-WHERE active = true
-ORDER BY id DESC
-LIMIT 20;
-```
+参考：[官方文档：泛型 API](https://gorm.io/zh_CN/docs/the_generics_way.html)、[官方文档：错误处理](https://gorm.io/zh_CN/docs/error_handling.html)。
 
-如果不能解释生成的 SQL、索引使用和事务边界，就还没有真正掌握 ORM。
+## 模型定义
 
----
+### 文章模型示例
 
-## 二、安装与数据库连接
-
-### 1. 创建学习项目
-
-本文推荐先使用 PostgreSQL；换成 MySQL 时只需替换驱动和 DSN。
-
-```powershell
-mkdir gorm-learning
-cd gorm-learning
-go mod init example.com/gorm-learning
-go get gorm.io/gorm@v1.31.1
-go get gorm.io/driver/postgres
-```
-
-如果只是快速做本地实验，可以使用 SQLite：
-
-```powershell
-go get gorm.io/driver/sqlite
-```
-
-### 2. 最小连接
+以下使用文章模型作为示例：
 
 ```go
-package database
-
-import (
-    "gorm.io/driver/postgres"
-    "gorm.io/gorm"
-)
-
-func Open(dsn string) (*gorm.DB, error) {
-    return gorm.Open(postgres.Open(dsn), &gorm.Config{
-        TranslateError: true,
-    })
-}
-```
-
-`TranslateError: true` 会把部分数据库方言错误转换为 GORM 的统一错误，例如：
-
-- `gorm.ErrDuplicatedKey`
-- `gorm.ErrForeignKeyViolated`
-
-### 3. 更适合服务端项目的连接初始化
-
-```go
-package database
-
-import (
-    "context"
-    "fmt"
-    "log"
-    "os"
-    "time"
-
-    "gorm.io/driver/postgres"
-    "gorm.io/gorm"
-    "gorm.io/gorm/logger"
-)
-
-func OpenPostgres(ctx context.Context, dsn string) (*gorm.DB, error) {
-    gormLogger := logger.New(
-        log.New(os.Stdout, "", log.LstdFlags),
-        logger.Config{
-            SlowThreshold:             500 * time.Millisecond,
-            LogLevel:                  logger.Warn,
-            IgnoreRecordNotFoundError: true,
-            ParameterizedQueries:      true,
-            Colorful:                  false,
-        },
-    )
-
-    db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-        TranslateError: true,
-        Logger:         gormLogger,
-    })
-    if err != nil {
-        return nil, fmt.Errorf("open postgres: %w", err)
-    }
-
-    sqlDB, err := db.DB()
-    if err != nil {
-        return nil, fmt.Errorf("get sql db: %w", err)
-    }
-
-    // 以下数值只是学习示例，生产环境应根据数据库容量和流量调整。
-    sqlDB.SetMaxOpenConns(30)
-    sqlDB.SetMaxIdleConns(10)
-    sqlDB.SetConnMaxLifetime(30 * time.Minute)
-    sqlDB.SetConnMaxIdleTime(5 * time.Minute)
-
-    if err := sqlDB.PingContext(ctx); err != nil {
-        _ = sqlDB.Close()
-        return nil, fmt.Errorf("ping postgres: %w", err)
-    }
-
-    return db, nil
-}
-```
-
-应用退出时关闭底层连接池：
-
-```go
-sqlDB, err := db.DB()
-if err != nil {
-    return err
-}
-defer sqlDB.Close()
-```
-
-### 4. DSN 不要写死
-
-```go
-dsn := os.Getenv("DATABASE_URL")
-if dsn == "" {
-    log.Fatal("DATABASE_URL is required")
-}
-```
-
-生产密码不要写进源码、Git 或 SQL 日志。
-
----
-
-## 三、模型与数据库约束
-
-### 1. 推荐先显式声明字段
-
-`gorm.Model` 很方便，但它自动带软删除。为了在学习阶段看清楚实际字段，可以先显式声明：
-
-```go
-package user
-
-import "time"
-
-type User struct {
-    ID        uint      `gorm:"primaryKey"`
-    Email     string    `gorm:"size:320;not null;uniqueIndex"`
-    Name      string    `gorm:"size:100;not null"`
-    Active    bool      `gorm:"not null"`
-    CreatedAt time.Time
-    UpdatedAt time.Time
-    Orders    []Order   `gorm:"constraint:OnUpdate:CASCADE,OnDelete:RESTRICT;"`
-}
-
-type Order struct {
-    ID          uint      `gorm:"primaryKey"`
-    UserID      uint      `gorm:"not null;index"`
-    AmountCents int64     `gorm:"not null;check:amount_cents >= 0"`
-    Status      string    `gorm:"size:32;not null;index"`
-    CreatedAt   time.Time
-    UpdatedAt   time.Time
-}
-```
-
-GORM 默认约定：
-
-- `ID` 是主键。
-- `User` 对应表名 `users`。
-- `CreatedAt`、`UpdatedAt` 自动维护。
-- Go 字段名转换为 `snake_case` 列名。
-- 只有导出字段会被映射。
-
-### 2. `gorm.Model` 包含什么
-
-```go
-type Model struct {
-    ID        uint
-    CreatedAt time.Time
-    UpdatedAt time.Time
-    DeletedAt gorm.DeletedAt `gorm:"index"`
-}
-```
-
-使用：
-
-```go
-type Product struct {
+type Article struct {
     gorm.Model
-    Name  string
-    Price int64
+
+    Title     string `gorm:"size:200;not null"`
+    Content   string `gorm:"type:text"`
+    Published bool
 }
 ```
 
-只在你确实需要这些字段，尤其是软删除时嵌入它。不是所有表都必须软删除。
+GORM 模型使用普通的 Go 结构体定义。
 
-### 3. `NULL` 与 Go 零值
+### `gorm.Model` 公共字段
+
+`gorm.Model` 是 GORM 提供的结构体。嵌入它后，文章就包含这些常用字段：
+
+| 字段        | 作用                   |
+| ----------- | ---------------------- |
+| `ID`        | 主键，用来标识一条记录 |
+| `CreatedAt` | 创建时间               |
+| `UpdatedAt` | 更新时间               |
+| `DeletedAt` | 软删除标记             |
+
+因此可以直接访问：
 
 ```go
-type User struct {
-    Nickname  *string
-    Birthday  *time.Time
-    DeletedAt gorm.DeletedAt
+article.ID
+article.CreatedAt
+```
+
+GORM 会按照约定管理创建时间和更新时间。
+
+### 表名与列名约定
+
+```text
+Article   → articles 表
+Title     → title 列
+CreatedAt → created_at 列
+```
+
+默认情况下，表名采用结构体名的复数形式，列名采用下划线命名形式。需要时可以自定义这些规则。
+
+## 字段标签
+
+### 标签语法与列映射
+
+GORM 字段标签写在结构体字段后面，用来说明字段如何对应数据库列、使用什么类型和约束。
+
+```go
+Title string `gorm:"column:article_title;size:200;not null"`
+```
+
+可以拆开理解：
+
+| 部分                   | 含义                           |
+| ---------------------- | ------------------------------ |
+| `Title`                | Go 中的字段名                  |
+| `string`               | Go 中的类型                    |
+| `column:article_title` | 数据库列名使用 `article_title` |
+| `size:200`             | 设置列的长度                   |
+| `not null`             | 数据库列不允许为 `NULL`        |
+
+标签用反引号包裹，`gorm:"..."` 里面的多个选项通过分号 `;` 分隔。带参数的选项通常使用 `选项名:值` 的形式。
+
+标签是可选的，不写时 GORM 会按照默认约定处理。例如，本文基础模型中的 `Article.Title` 默认对应 `title` 列；`column` 标签用于自定义列名。
+
+参考：[官方文档：字段标签](https://gorm.io/zh_CN/docs/models.html#字段标签)。
+
+### 常用字段标签速查
+
+| 标签示例           | 作用                                   |
+| ------------------ | -------------------------------------- |
+| `primaryKey`       | 指定为主键                             |
+| `autoIncrement`    | 设置自动递增                           |
+| `column:user_name` | 指定数据库列名                         |
+| `type:text`        | 指定数据库列类型，例如 MySQL 的 `TEXT` |
+| `size:100`         | 设置列的长度                           |
+| `not null`         | 不允许为 `NULL`                        |
+| `default:0`        | 设置默认值                             |
+| `index`            | 创建普通索引                           |
+| `uniqueIndex`      | 创建唯一索引                           |
+| `comment:文章标题` | 添加数据库字段注释                     |
+| `autoCreateTime`   | 自动记录创建时间                       |
+| `autoUpdateTime`   | 自动记录创建和更新时间                 |
+| `-:all`            | 忽略该字段的读写和迁移                 |
+
+普通索引主要用于支持查询；唯一索引还会约束值的唯一性。这些索引可以在 `AutoMigrate()` 或建表时创建。
+
+`CreatedAt`、`UpdatedAt` 已经是 GORM 约定识别的时间字段。使用其他字段名时，可以通过 `autoCreateTime`、`autoUpdateTime` 指定自动时间管理行为。
+
+参考：[官方文档：字段标签](https://gorm.io/zh_CN/docs/models.html#字段标签)、[官方文档：数据库索引](https://gorm.io/zh_CN/docs/indexes.html)。
+
+### 标签配置示例
+
+下面的独立模型集中演示常用标签：
+
+```go
+type ArticleTagExample struct {
+    gorm.Model
+
+    // 标题：长度 200，不允许为 NULL，并添加数据库注释。
+    Title string `gorm:"size:200;not null;comment:文章标题"`
+
+    // 文章标识：长度 100，不允许为 NULL，并创建唯一索引。
+    Slug string `gorm:"size:100;not null;uniqueIndex"`
+
+    // 正文：使用 MySQL 的 TEXT 类型。
+    Content string `gorm:"type:text"`
+
+    // 阅读次数：默认值为 0。
+    ViewCount int `gorm:"default:0"`
+
+    // 临时计算的展示文本：不参与数据库读写和迁移。
+    Preview string `gorm:"-:all"`
 }
 ```
 
-- `string` 无法区分数据库 `NULL` 和空字符串。
-- `*string` 可以区分 `nil`、`""` 和非空字符串。
-- 也可以使用 `sql.NullString`、`sql.NullTime`。
+`gorm.Model` 已经包含带有主键标签的 `ID`，不需要再声明同名主键字段。
 
-是否允许 `NULL` 是业务语义，不要为了省事把所有字段都改成指针。
+### 数据库与 JSON 字段映射
 
-### 4. Model 不等于 API DTO
-
-不要直接把 GORM Model 当作所有 API 的请求和响应：
+同一个字段可以同时包含多种标签，不同的库负责读取各自的标签：
 
 ```go
-type CreateUserInput struct {
-    Email string `json:"email"`
-    Name  string `json:"name"`
-}
+Title string `gorm:"column:article_title;size:200" json:"title"`
+```
 
-type UserResponse struct {
-    ID    uint   `json:"id"`
-    Email string `json:"email"`
-    Name  string `json:"name"`
+| 名称            | 使用位置                            |
+| --------------- | ----------------------------------- |
+| `Title`         | Go 代码中的字段名                   |
+| `article_title` | 数据库中的列名，由 `gorm` 标签指定  |
+| `title`         | JSON 中的字段名，由 `json` 标签指定 |
+
+例如，序列化为 JSON 后：
+
+```json
+{
+  "title": "我的第一篇文章"
 }
 ```
 
-这样可以避免客户端修改 `ID`、`CreatedAt`、权限字段或内部关联。
+`gorm` 标签内部的多个选项用分号分隔；`gorm` 和 `json` 这两组标签之间使用空格分隔。
 
-### 5. 约束和索引属于数据模型的一部分
+### 标签约束与默认值规则
+
+**非 NULL 和空字符串不同。** `not null` 禁止的是 `NULL`，并不禁止空字符串 `""`。标题不能为空仍需要业务代码检查。
+
+**建表相关标签需要应用到数据库。** 修改列名、长度、索引等标签后，需要通过迁移或相应 SQL 更新数据库结构，标签本身不会立即修改已有表。
+
+**默认值会影响创建记录时的零值处理。** 对于声明了默认值的字段，使用结构体创建记录时，`0`、`false`、`""` 等零值可能被标签中的默认值替代。例如：
 
 ```go
-type Membership struct {
-    ID       uint
-    TenantID uint `gorm:"not null;uniqueIndex:uk_tenant_user"`
-    UserID   uint `gorm:"not null;uniqueIndex:uk_tenant_user"`
-    Role     string `gorm:"size:32;not null;index"`
-}
+Age int `gorm:"default:18"`
 ```
 
-注意：
+在常见的结构体创建操作中，如果 `Age` 是 `0`，GORM 会使用默认值 `18`。需要区分“没有提供值”和“明确保存 0”时，可以考虑使用指针等表示方式。
 
-- `uniqueIndex` 是唯一索引。
-- 相同索引名表示联合索引。
-- 联合索引字段顺序会影响查询性能。
-- 数据库约束是最终一致性防线，不能只依靠应用校验。
+这与[更新中的零值处理](#更新中的零值处理)是不同的规则：`default` 主要涉及创建记录时的默认值；`Updates()` 的零值处理涉及更新行为。
 
----
+**字段仍需要首字母大写。** 给小写字段添加标签，不会让它变成可导出的字段，未导出的字段不会被映射。
 
-## 四、泛型 API CRUD
+参考：[官方文档：默认值](https://gorm.io/zh_CN/docs/create.html#默认值)、[官方文档：模型定义](https://gorm.io/zh_CN/docs/models.html)。
 
-下面的代码都假设已经存在：
+## 数据库连接
 
-```go
-var db *gorm.DB
-var ctx context.Context
+### 安装依赖
+
+在已有 `go.mod` 的模块目录中执行：
+
+```sh
+go get gorm.io/gorm
+go get gorm.io/driver/mysql
 ```
 
-### 1. Create
+### 驱动导入
 
 ```go
-user := User{
-    Email:  "alice@example.com",
-    Name:   "Alice",
-    Active: true,
-}
-
-if err := gorm.G[User](db).Create(ctx, &user); err != nil {
-    return fmt.Errorf("create user: %w", err)
-}
-
-fmt.Println(user.ID)
+import (
+    "gorm.io/driver/mysql"
+    "gorm.io/gorm"
+)
 ```
 
-`Create` 必须接收指针，因为 GORM 需要回填主键等字段。
-
-批量创建：
+### 连接初始化
 
 ```go
-users := []User{
-    {Email: "a@example.com", Name: "A", Active: true},
-    {Email: "b@example.com", Name: "B", Active: true},
-}
+dsn := "demo:demo_password@tcp(127.0.0.1:3306)/exchange_db?charset=utf8mb4&parseTime=true&loc=Local"
 
-if err := gorm.G[User](db).CreateInBatches(ctx, &users, 100); err != nil {
-    return fmt.Errorf("create users in batches: %w", err)
-}
-```
-
-需要影响行数时：
-
-```go
-result := gorm.WithResult()
-err := gorm.G[User](db, result).Create(ctx, &user)
+db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 if err != nil {
-    return err
+    log.Fatal("连接数据库失败：", err)
 }
-
-fmt.Println(result.RowsAffected)
 ```
 
-### 2. 查询单条
+这里使用标准库 `log` 处理启动错误，使用时需要导入 `log`。
+
+### DSN 连接字符串
+
+DSN 是描述数据库连接信息的字符串。上面的示例使用演示账号，实际使用时替换为自己的配置。
+
+| 内容              | 意思                             |
+| ----------------- | -------------------------------- |
+| `demo`            | 用户名                           |
+| `demo_password`   | 密码                             |
+| `127.0.0.1:3306`  | 数据库地址和端口                 |
+| `exchange_db`     | 数据库名                         |
+| `charset=utf8mb4` | 连接使用的字符集                 |
+| `parseTime=true`  | 支持把日期时间读取为 Go 时间类型 |
+| `loc=Local`       | 驱动解析时间时使用本地时区       |
+
+### 数据库句柄与 GORM 配置
+
+- `db` 的类型是 `*gorm.DB`，可以理解为数据库操作入口，底层使用连接池。
+- `mysql.Open(dsn)` 提供 MySQL 的驱动配置。
+- `gorm.Open(...)` 根据驱动和选项初始化 GORM。
+- `&gorm.Config{}` 是 GORM 自己的选项配置，和项目中读取 YAML 的 `config.Config` 是不同类型。
+
+通常在程序启动时创建 `db`，然后供请求处理代码使用。
+
+参考：[官方文档：连接数据库](https://gorm.io/zh_CN/docs/connecting_to_the_database.html)。
+
+## 表结构迁移
+
+只有结构体定义，还不代表数据库已经有对应的表。学习时可以使用：
 
 ```go
-user, err := gorm.G[User](db).
-    Where("id = ?", id).
+if err := db.AutoMigrate(&Article{}); err != nil {
+    log.Fatal("迁移表结构失败：", err)
+}
+```
+
+含义：让 GORM 根据 `Article` 模型检查并迁移表结构。
+
+`AutoMigrate()` 可以：
+
+- 创建缺失的表。
+- 补充缺失的列、约束、外键和索引。
+- 处理部分已有列定义的变更。
+
+它不会自动删除已经不用的列。
+
+需要区分：
+
+| 方法            | 操作对象   |
+| --------------- | ---------- |
+| `AutoMigrate()` | 表结构     |
+| `Create()`      | 表中的数据 |
+
+参考：[官方文档：迁移](https://gorm.io/zh_CN/docs/migration.html)。
+
+## 增删改查
+
+### 创建记录
+
+对应 SQL 中的 `INSERT` 操作。
+
+```go
+article := Article{
+    Title:     "我的第一篇文章",
+    Content:   "开始学习 GORM",
+    Published: false,
+}
+
+err := gorm.G[Article](db).Create(ctx, &article)
+if err != nil {
+    log.Println("创建文章失败：", err)
+    return
+}
+
+fmt.Println("新文章 ID：", article.ID)
+```
+
+使用 `fmt.Println` 时需要导入标准库 `fmt`。
+
+#### 创建时的指针与主键回填
+
+`&article` 表示取得这个结构体的地址。
+
+创建成功后，GORM 可以把生成的主键等信息写回这个结构体，因此能通过 `article.ID` 获取新记录的 ID。
+
+参考：[官方文档：创建](https://gorm.io/zh_CN/docs/create.html)。
+
+### 查询记录
+
+对应 SQL 中的 `SELECT` 操作。
+
+#### 按主键查询
+
+```go
+article, err := gorm.G[Article](db).
+    Where("id = ?", 1).
     First(ctx)
 ```
 
-`First`：按主键升序取第一条；没有结果时返回 `gorm.ErrRecordNotFound`。
+含义：查询 ID 等于 1 的文章。
+
+`?` 是参数占位符：SQL 条件和参数值分开传入。来自用户的值应通过参数传递。
 
 ```go
-user, err := gorm.G[User](db).
-    Where("email = ?", email).
-    Take(ctx)
+Where("title = ?", userInput)
 ```
 
-`Take`：没有隐含排序，适合条件本身唯一的查询。
+查询值使用占位符；表名、排序字段等 SQL 结构应由代码明确控制。
 
-泛型 `Find` 固定返回切片。不要为了查询单条而调用 `Find` 后自行取第一个元素：
+参考：[官方文档：查询参数](https://gorm.io/zh_CN/docs/security.html)。
 
-```go
-// 不推荐：语义是查列表，且忘记条件时可能读取整张表。
-users, err := gorm.G[User](db).Find(ctx)
-user := users[0]
-```
-
-传统 API 中也不要写 `db.Find(&user)` 查询单个 struct；官网指出它可能查询整表，并只留下一个不确定结果。
-
-### 3. 查询列表
+#### 条件与列表查询
 
 ```go
-users, err := gorm.G[User](db).
-    Where("active = ?", true).
+articles, err := gorm.G[Article](db).
+    Where("published = ?", true).
     Order("id DESC").
-    Limit(20).
+    Limit(10).
     Offset(0).
     Find(ctx)
-if err != nil {
-    return nil, fmt.Errorf("list users: %w", err)
-}
 ```
 
-常见条件：
+从上到下读取：
 
-```go
-gorm.G[User](db).Where("email = ?", email)
-gorm.G[User](db).Where("id IN ?", ids)
-gorm.G[User](db).Where("created_at >= ?", start)
-gorm.G[User](db).Where("name LIKE ?", "%"+keyword+"%")
-gorm.G[User](db).Where("active = ? AND id > ?", true, cursor)
+```text
+操作 Article
+    ↓
+只查询已发布文章
+    ↓
+按 ID 从大到小排序
+    ↓
+最多取 10 条
+    ↓
+跳过前 0 条
+    ↓
+执行查询
 ```
 
-### 4. 只查询必要字段
+`articles` 的类型是 `[]Article`。查询后也需要处理 `err`。
+
+#### 查询方法速查
+
+| 方法     | 用途                   |
+| -------- | ---------------------- |
+| `Where`  | 筛选条件               |
+| `Order`  | 排序                   |
+| `Limit`  | 限制返回数量           |
+| `Offset` | 跳过指定数量           |
+| `First`  | 取一条，默认按主键升序 |
+| `Take`   | 取一条，不指定排序     |
+| `Last`   | 取一条，默认按主键降序 |
+| `Find`   | 查询列表               |
+
+#### 分页查询
 
 ```go
-type UserSummary struct {
-    ID   uint
-    Name string
-}
+offset := (page - 1) * pageSize
 
-summaries, err := gorm.G[UserSummary](db).
-    Table("users").
-    Select("id", "name").
+articles, err := gorm.G[Article](db).
     Order("id DESC").
-    Limit(20).
+    Limit(pageSize).
+    Offset(offset).
     Find(ctx)
 ```
 
-大表不要习惯性 `SELECT *`。API 列表通常只需要少数字段。
+使用前需要保证 `page >= 1`、`pageSize > 0`。
 
-### 5. Delete
+例如每页 10 条：
+
+| 页码    | Offset | Limit |
+| ------- | ------ | ----- |
+| 第 1 页 | 0      | 10    |
+| 第 2 页 | 10     | 10    |
+| 第 3 页 | 20     | 10    |
+
+参考：[官方文档：查询](https://gorm.io/zh_CN/docs/query.html)。
+
+### 更新记录
+
+对应 SQL 中的 `UPDATE` 操作。
+
+#### 单字段更新
 
 ```go
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
+err := gorm.G[Article](db).
+    Where("id = ?", 1).
+    Update(ctx, "title", "修改后的标题")
+```
+
+#### 多字段更新
+
+```go
+rows, err := gorm.G[Article](db).
+    Where("id = ?", 1).
+    Updates(ctx, Article{
+        Title:   "新标题",
+        Content: "新内容",
+    })
+```
+
+- `rows`：操作影响的记录数。
+- `err`：操作错误。
+
+更新没有报错，也不一定表示找到了目标记录，可以结合返回的记录数判断。
+
+#### 更新中的零值处理
+
+使用结构体执行 `Updates()` 时，默认忽略零值字段，例如：
+
+- `false`
+- `0`
+- `""`
+
+因此，下面的代码不能直接依靠默认行为把发布状态改为 `false`：
+
+```go
+rows, err := gorm.G[Article](db).
+    Where("id = ?", 1).
+    Updates(ctx, Article{Published: false})
+```
+
+可以明确更新这一列：
+
+```go
+err := gorm.G[Article](db).
+    Where("id = ?", 1).
+    Update(ctx, "published", false)
+```
+
+也可以明确选择需要更新的字段：
+
+```go
+rows, err := gorm.G[Article](db).
+    Where("id = ?", 1).
+    Select("Published").
+    Updates(ctx, Article{Published: false})
+```
+
+这些操作后都需要检查 `err`。
+
+参考：[官方文档：更新](https://gorm.io/zh_CN/docs/update.html)。
+
+### 删除记录与软删除
+
+```go
+err := gorm.G[Article](db).
+    Where("id = ?", 1).
     Delete(ctx)
 ```
 
-GORM 默认会阻止没有条件的全表删除：
-
-```go
-_, err := gorm.G[User](db).Delete(ctx)
-// gorm.ErrMissingWhereClause
-```
-
-不要为了绕过保护而随意启用 `AllowGlobalUpdate`。
-
-如果模型包含 `gorm.DeletedAt`，`Delete` 默认执行软删除；普通查询会自动排除已删除记录。
-
-### 6. Upsert
-
-```go
-import "gorm.io/gorm/clause"
-
-err := gorm.G[User](
-    db,
-    clause.OnConflict{
-        Columns:   []clause.Column{{Name: "email"}},
-        DoUpdates: clause.AssignmentColumns([]string{"name", "updated_at"}),
-    },
-).Create(ctx, &user)
-```
-
-Upsert 必须先确定冲突键和允许更新的字段，不要默认覆盖所有列。
-
----
-
-## 五、最容易出错的更新操作
-
-### 1. 更新单字段
-
-```go
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
-    Update(ctx, "active", false)
-```
-
-### 2. struct 更新会忽略零值
-
-```go
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
-    Updates(ctx, User{
-        Name:   "Alice",
-        Active: false,
-    })
-```
-
-默认情况下，struct 更新只更新非零字段，所以 `false`、`0`、`""` 可能被忽略。
-
-需要更新零值时，优先使用 `Select` 明确字段：
-
-```go
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
-    Select("Name", "Active").
-    Updates(ctx, User{
-        Name:   "",
-        Active: false,
-    })
-```
-
-确实需要动态 map 时，可以使用传统 API 并明确 `Model`：
-
-```go
-result := db.WithContext(ctx).
-    Model(&User{}).
-    Where("id = ?", id).
-    Updates(map[string]any{
-        "name":   "Alice",
-        "active": false,
-    })
-
-rows, err := result.RowsAffected, result.Error
-```
-
-泛型 `Updates(ctx, value)` 的参数类型必须与 `gorm.G[T]` 的 `T` 一致；不能把 `map[string]any` 直接传给 `gorm.G[User](db).Updates(...)`。
-
-### 3. 新代码不要寻找 `Save`
-
-泛型 API 故意没有 `Save`，因为它具有“更新失败后可能创建”的歧义和并发风险。
-
-明确表达意图：
-
-```go
-// 创建
-err := gorm.G[User](db).Create(ctx, &user)
-
-// 更新明确字段
-rows, err := gorm.G[User](db).
-    Where("id = ?", user.ID).
-    Select("Name", "Active").
-    Updates(ctx, User{
-        Name:   user.Name,
-        Active: user.Active,
-    })
-```
-
-### 4. 必须检查受影响行数的场景
-
-```go
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
-    Update(ctx, "name", name)
-if err != nil {
-    return err
-}
-if rows == 0 {
-    return ErrUserNotFound
-}
-```
-
-仅仅 `err == nil` 不代表一定更新到了记录。
-
-### 5. 并发扣减使用原子 SQL
-
-不要先查库存，再在 Go 中计算并更新：
-
-```go
-// 容易产生并发丢失更新
-product, _ := gorm.G[Product](db).Where("id = ?", id).First(ctx)
-product.Stock--
-```
-
-使用带条件的原子更新：
-
-```go
-result := db.WithContext(ctx).
-    Model(&Product{}).
-    Where("id = ? AND stock > 0", id).
-    UpdateColumn("stock", gorm.Expr("stock - ?", 1))
-if result.Error != nil {
-    return result.Error
-}
-if result.RowsAffected == 0 {
-    return ErrOutOfStock
-}
-```
-
-这是少数使用传统 API 更直观的场景。核心不是 API 风格，而是让检查条件和更新发生在同一条 SQL 中。
-
----
-
-## 六、错误处理
-
-### 1. `ErrRecordNotFound`
-
-```go
-user, err := gorm.G[User](db).
-    Where("id = ?", id).
-    First(ctx)
-
-switch {
-case errors.Is(err, gorm.ErrRecordNotFound):
-    return User{}, ErrUserNotFound
-case err != nil:
-    return User{}, fmt.Errorf("find user %d: %w", id, err)
-default:
-    return user, nil
-}
-```
-
-使用 `errors.Is`，不要比较错误字符串。
-
-### 2. 约束错误
-
-初始化时启用：
-
-```go
-&gorm.Config{TranslateError: true}
-```
-
-处理统一错误：
-
-```go
-if errors.Is(err, gorm.ErrDuplicatedKey) {
-    return ErrEmailAlreadyExists
-}
-
-if errors.Is(err, gorm.ErrForeignKeyViolated) {
-    return ErrInvalidUserID
-}
-```
-
-### 3. 给错误增加上下文
-
-```go
-if err != nil {
-    return fmt.Errorf("create order for user %d: %w", userID, err)
-}
-```
-
-Repository 返回数据库语义；Service 将其转换为业务错误；HTTP 层再映射成状态码。
+因为本文的 `Article` 模型嵌入了 `gorm.Model`，包含 `DeletedAt`，所以这里默认执行软删除：
 
 ```text
-gorm.ErrRecordNotFound
-        ↓ Repository
-ErrUserNotFound
-        ↓ Handler
-HTTP 404
+设置 deleted_at
+       ↓
+普通查询不再返回这条记录
+       ↓
+数据仍然保留在表里
 ```
 
-不要在 Repository 里直接返回 HTTP 状态码。
+模型没有配置软删除字段时，删除行为会不同。
 
----
+更新和删除都应明确写出目标条件。GORM 默认会阻止没有条件的全局更新和删除，并返回 `ErrMissingWhereClause`。
 
-## 七、关联与 Preload
+参考：[官方文档：删除与软删除](https://gorm.io/zh_CN/docs/delete.html)。
 
-### 1. 一对多模型
+## 错误处理
+
+查询单篇文章时：
 
 ```go
-type User struct {
-    ID     uint
-    Name   string
-    Orders []Order
-}
-
-type Order struct {
-    ID     uint
-    UserID uint `gorm:"not null;index"`
-    Amount int64
-}
-```
-
-### 2. 显式预加载
-
-```go
-user, err := gorm.G[User](db).
-    Preload("Orders", nil).
-    Where("id = ?", id).
-    First(ctx)
-```
-
-`Preload` 通常会分别查询主表和关联表：
-
-```sql
-SELECT * FROM users WHERE id = ?;
-SELECT * FROM orders WHERE user_id IN (?);
-```
-
-带条件和排序：
-
-```go
-user, err := gorm.G[User](db).
-    Preload("Orders", func(q gorm.PreloadBuilder) error {
-        q.Where("status = ?", "paid").Order("id DESC")
-        return nil
-    }).
-    Where("id = ?", id).
-    First(ctx)
-```
-
-### 3. 避免 N+1
-
-不推荐：
-
-```go
-users, _ := gorm.G[User](db).Find(ctx)
-for _, user := range users {
-    orders, _ := gorm.G[Order](db).
-        Where("user_id = ?", user.ID).
-        Find(ctx)
-    _ = orders
-}
-```
-
-推荐：
-
-```go
-users, err := gorm.G[User](db).
-    Preload("Orders", nil).
-    Find(ctx)
-```
-
-### 4. `Preload` 与 Join
-
-- `Preload`：额外查询，适合一对多和大多数关联读取。
-- Join Preload：单条 Join 查询，官方说明主要适用于一对一关系，例如 `has one`、`belongs to`。
-- 复杂报表：直接写明确的 Join 或 Raw SQL，映射到专门的结果 struct。
-
-不要默认把所有关联全部 Preload。API 需要什么就加载什么。
-
-### 5. 创建关联的隐式行为
-
-创建模型时，如果关联字段不是零值，GORM 可以自动保存关联。业务代码中建议显式控制要保存的关联，避免一次 `Create` 意外写入过多表：
-
-```go
-err := gorm.G[User](db).
-    Omit("Orders").
-    Create(ctx, &user)
-```
-
-复杂业务通常更适合在事务中分别创建主记录和关联记录。
-
----
-
-## 八、事务
-
-### 1. 官方推荐的闭包写法
-
-```go
-func CreateOrder(
-    ctx context.Context,
-    db *gorm.DB,
-    order *Order,
-) error {
-    return db.Transaction(func(tx *gorm.DB) error {
-        rows, err := gorm.G[Product](tx).
-            Where("id = ? AND stock > 0", order.ProductID).
-            Update(ctx, "stock", gorm.Expr("stock - ?", 1))
-        if err != nil {
-            return fmt.Errorf("decrease stock: %w", err)
-        }
-        if rows == 0 {
-            return ErrOutOfStock
-        }
-
-        if err := gorm.G[Order](tx).Create(ctx, order); err != nil {
-            return fmt.Errorf("create order: %w", err)
-        }
-
-        return nil
-    })
-}
-```
-
-在 `v1.31.1` 中，泛型 `Update`、`Updates` 和 `Delete` 都直接返回 `(rowsAffected, error)`，所以可以同时检查执行错误和是否真正命中记录。
-
-更直接的库存写法：
-
-```go
-func CreateOrder(ctx context.Context, db *gorm.DB, order *Order) error {
-    return db.Transaction(func(tx *gorm.DB) error {
-        result := tx.WithContext(ctx).
-            Model(&Product{}).
-            Where("id = ? AND stock > 0", order.ProductID).
-            UpdateColumn("stock", gorm.Expr("stock - ?", 1))
-        if result.Error != nil {
-            return fmt.Errorf("decrease stock: %w", result.Error)
-        }
-        if result.RowsAffected == 0 {
-            return ErrOutOfStock
-        }
-
-        if err := gorm.G[Order](tx).Create(ctx, order); err != nil {
-            return fmt.Errorf("create order: %w", err)
-        }
-
-        return nil
-    })
-}
-```
-
-规则：
-
-- 返回 `nil`：提交。
-- 返回任意错误：回滚。
-- 事务内始终使用 `tx`。
-- 事务要短，不在事务里调用慢速外部 HTTP 服务。
-
-### 2. 写操作默认事务
-
-GORM 默认让 create/update/delete 在事务中执行，以保证一致性。官方文档说明禁用默认事务可以提升写性能，但这是用一致性保障换性能。
-
-```go
-gorm.Open(postgres.Open(dsn), &gorm.Config{
-    SkipDefaultTransaction: true,
-})
-```
-
-工程建议：先保留默认设置。只有在压测证明它是瓶颈，并且业务能够承担风险时再考虑关闭。
-
-### 3. 手动事务
-
-GORM 支持 `Begin`、`Commit`、`Rollback`，也支持嵌套事务、SavePoint 和 RollbackTo。但大多数业务优先使用 `db.Transaction`，因为错误路径更不容易漏掉回滚。
-
----
-
-## 九、迁移策略
-
-### 1. `AutoMigrate` 的实际行为
-
-```go
-if err := db.AutoMigrate(
-    &User{},
-    &Order{},
-); err != nil {
-    return fmt.Errorf("auto migrate: %w", err)
-}
-```
-
-官网说明：`AutoMigrate` 会创建缺失的表、外键、约束、列和索引，也可能调整部分列类型；为了保护数据，它不会删除已经不用的列。
-
-### 2. 工程建议
-
-- 本地学习、原型、测试：可以使用 `AutoMigrate`。
-- 正式生产：优先使用带版本、可审查、可回滚的迁移文件。
-- 不要在每个 HTTP 实例启动时无条件执行复杂迁移。
-- 生产迁移前检查生成 SQL、锁表风险和回滚方案。
-
-`AutoMigrate` 不是完整的生产迁移历史系统，它也不会自动理解“字段重命名”是重命名而不是新增字段。
-
-### 3. 外键约束
-
-GORM 在迁移时默认会为关联创建外键约束。可以全局关闭，但不要只为省事关闭数据库完整性：
-
-```go
-gorm.Open(postgres.Open(dsn), &gorm.Config{
-    DisableForeignKeyConstraintWhenMigrating: true,
-})
-```
-
-是否关闭应由数据库架构策略决定，而不是用于掩盖错误模型。
-
----
-
-## 十、Repository 与 Service 分层
-
-这是工程建议，不是 GORM 强制结构。
-
-### 1. 推荐目录
-
-```text
-gorm-learning/
-├── cmd/api/main.go
-├── internal/database/postgres.go
-├── internal/user/model.go
-├── internal/user/repository.go
-├── internal/user/service.go
-├── internal/user/handler.go
-├── migrations/
-└── go.mod
-```
-
-### 2. Repository
-
-```go
-package user
-
-type Repository struct {
-    db *gorm.DB
-}
-
-func NewRepository(db *gorm.DB) *Repository {
-    return &Repository{db: db}
-}
-
-func (r *Repository) Create(ctx context.Context, user *User) error {
-    if err := gorm.G[User](r.db).Create(ctx, user); err != nil {
-        return fmt.Errorf("create user: %w", err)
-    }
-    return nil
-}
-
-func (r *Repository) FindByID(ctx context.Context, id uint) (User, error) {
-    user, err := gorm.G[User](r.db).
-        Where("id = ?", id).
-        First(ctx)
-    if errors.Is(err, gorm.ErrRecordNotFound) {
-        return User{}, ErrNotFound
-    }
-    if err != nil {
-        return User{}, fmt.Errorf("find user by id: %w", err)
-    }
-    return user, nil
-}
-
-func (r *Repository) SetActive(
-    ctx context.Context,
-    id uint,
-    active bool,
-) error {
-    rows, err := gorm.G[User](r.db).
-        Where("id = ?", id).
-        Update(ctx, "active", active)
-    if err != nil {
-        return fmt.Errorf("set user active: %w", err)
-    }
-    if rows == 0 {
-        return ErrNotFound
-    }
-    return nil
-}
-```
-
-### 3. Service
-
-```go
-type Service struct {
-    repo *Repository
-}
-
-func (s *Service) Register(
-    ctx context.Context,
-    input CreateUserInput,
-) (User, error) {
-    email := strings.TrimSpace(strings.ToLower(input.Email))
-    if email == "" {
-        return User{}, ErrInvalidEmail
-    }
-
-    user := User{
-        Email:  email,
-        Name:   strings.TrimSpace(input.Name),
-        Active: true,
-    }
-
-    if err := s.repo.Create(ctx, &user); err != nil {
-        return User{}, err
-    }
-    return user, nil
-}
-```
-
-- Repository 负责 SQL/GORM 细节。
-- Service 负责业务规则和事务用例。
-- Handler 负责协议解析和 HTTP 状态码。
-
-不要一开始设计“能操作所有 Model 的万能泛型 Repository”。它通常会隐藏每个聚合真正需要的查询和事务语义。
-
----
-
-## 十一、Context、超时与并发
-
-### 1. Repository 方法始终接收 Context
-
-```go
-func (r *Repository) FindByID(
-    ctx context.Context,
-    id uint,
-) (User, error) {
-    return gorm.G[User](r.db).
-        Where("id = ?", id).
-        First(ctx)
-}
-```
-
-HTTP Handler 传递请求 Context：
-
-```go
-user, err := service.FindByID(r.Context(), id)
-```
-
-不要在 Repository 内部无条件创建 `context.Background()`，否则客户端断开、请求取消和截止时间无法向下传播。
-
-### 2. 查询超时
-
-```go
-ctx, cancel := context.WithTimeout(parentCtx, 2*time.Second)
-defer cancel()
-
-users, err := gorm.G[User](db).Find(ctx)
-```
-
-泛型 API 将 Context 直接传给最终执行方法；传统 API 使用：
-
-```go
-db.WithContext(ctx).Find(&users)
-```
-
-### 3. 并发原则
-
-- 根 `*gorm.DB` 可以长期共享。
-- 不要把一个事务 `tx` 交给无关 goroutine 并长时间持有。
-- 不要在事务中启动无法统一取消和回滚的后台任务。
-- 乐观锁、悲观锁和原子更新是数据库并发控制问题，不是 Go mutex 能替代的。
-
----
-
-## 十二、安全、日志与性能
-
-### 1. SQL 注入
-
-安全：
-
-```go
-gorm.G[User](db).Where("email = ?", userInput).First(ctx)
-```
-
-危险：
-
-```go
-gorm.G[User](db).
-    Where(fmt.Sprintf("email = '%s'", userInput)).
-    First(ctx)
-```
-
-用户输入只能作为参数，不得拼进 SQL。
-
-### 2. 排序字段必须白名单
-
-`Order`、`Select`、`Table` 等接收 SQL 标识符的位置不能把用户输入直接传入：
-
-```go
-allowedSorts := map[string]string{
-    "created_at": "created_at DESC",
-    "name":       "name ASC",
-}
-
-orderBy, ok := allowedSorts[input.Sort]
-if !ok {
-    orderBy = "id DESC"
-}
-
-users, err := gorm.G[User](db).
-    Order(orderBy).
-    Find(ctx)
-```
-
-### 3. 日志
-
-官网 Logger 支持：
-
-- 慢 SQL 阈值。
-- `Silent`、`Error`、`Warn`、`Info` 级别。
-- Context，用于 trace/request ID。
-- `ParameterizedQueries`，避免在日志里输出参数。
-
-调试单条操作可以使用传统 API 的 `Debug()`，但不要让生产环境长期打印所有 SQL 和敏感参数。
-
-### 4. 性能优化顺序
-
-1. 先看真实慢 SQL 和执行计划。
-2. 修正 N+1。
-3. 添加正确索引。
-4. 限制查询字段和结果数量。
-5. 批量写入使用 `CreateInBatches`。
-6. 调整连接池。
-7. 再评估 PrepareStmt、默认事务、读写分离等配置。
-
-官网明确指出 GORM 默认性能对多数应用已经足够。不要在没有指标时盲目开启所有“性能选项”。
-
-### 5. 分页
-
-小数据量可以：
-
-```go
-users, err := gorm.G[User](db).
-    Order("id DESC").
-    Limit(pageSize).
-    Offset((page - 1) * pageSize).
-    Find(ctx)
-```
-
-大数据量优先游标分页：
-
-```go
-users, err := gorm.G[User](db).
-    Where("id < ?", cursor).
-    Order("id DESC").
-    Limit(pageSize).
-    Find(ctx)
-```
-
----
-
-## 十三、测试策略
-
-### 1. Repository 测试测试什么
-
-- struct tag 是否映射成预期 schema。
-- 零值是否正确更新。
-- 唯一键和外键错误是否正确转换。
-- 事务是否真正回滚。
-- Preload 是否加载正确关联。
-- 软删除是否符合预期。
-
-### 2. SQLite 的边界
-
-SQLite 内存库适合快速学习和普通 CRUD：
-
-```go
-db, err := gorm.Open(
-    sqlite.Open("file::memory:?cache=shared"),
-    &gorm.Config{TranslateError: true},
-)
-```
-
-但 PostgreSQL/MySQL 的数据类型、锁、约束、SQL 方言和并发行为不同。关键 Repository 集成测试应使用与生产相同的数据库引擎。
-
-### 3. 事务回滚测试
-
-```go
-func TestCreateOrderRollsBackWhenOrderInsertFails(t *testing.T) {
-    // 1. 准备商品库存。
-    // 2. 制造订单插入失败。
-    // 3. 调用事务用例。
-    // 4. 重新查询库存，确认没有被扣减。
-}
-```
-
-不要只测试“函数返回了错误”，还要验证数据库最终状态。
-
----
-
-## 十四、GORM CLI 与代码生成
-
-GORM 当前提供新的官方 CLI，可从接口上的 SQL 注释和 Model 生成类型安全代码：
-
-```powershell
-go install gorm.io/cli/gorm@latest
-```
-
-生成：
-
-```powershell
-gorm gen -i ./internal -o ./internal/generated
-```
-
-选择建议：
-
-- 初学阶段：先学 `gorm.G[T]`，掌握 CRUD、Context、事务和 SQL。
-- 查询很多、Raw SQL 很复杂：再引入 GORM CLI 生成类型安全方法。
-- 旧项目已经深度使用 `gorm.io/gen`：不必立即全部重写。
-- 新项目需要轻量的字段 helper 和类型化 Raw SQL：优先评估新 CLI。
-
-代码生成不能替代数据库设计、索引和事务知识。
-
----
-
-## 十五、两小时学习路线
-
-### 0～20 分钟：连接与 Model
-
-完成：
-
-- 创建 Go module。
-- 连接 PostgreSQL 或 SQLite。
-- 定义 `User`、`Order`。
-- 执行一次 `AutoMigrate`。
-
-### 20～50 分钟：泛型 CRUD
-
-完成：
-
-- `Create`
-- `First` / `Take`
-- `Where` + `Find`
-- `Update` / `Updates`
-- `Delete`
-
-每次操作都打印或观察 SQL，并尝试解释它。
-
-### 50～70 分钟：故意踩坑
-
-必须亲自验证：
-
-1. struct 更新 `false` 为什么没生效。
-2. `First` 查不到时是什么错误。
-3. 不带 Where 的 Delete 为什么被阻止。
-4. 拼接 SQL 为什么危险。
-
-### 70～90 分钟：关联
-
-完成：
-
-- 创建一个用户和两条订单。
-- 使用 `Preload("Orders", nil)` 查询。
-- 对比 N+1 写法产生的 SQL 数量。
-
-### 90～110 分钟：事务
-
-实现：
-
-```text
-创建订单
-├── 原子扣库存
-├── 插入订单
-└── 任一步失败全部回滚
-```
-
-### 110～120 分钟：分层
-
-把代码拆成：
-
-```text
-database → repository → service → main
-```
-
-做到这里，你已经能处理 GORM 日常开发的大约 80%。
-
-第二阶段再学习：
-
-- 锁和并发控制。
-- Raw SQL 和复杂报表。
-- Scopes。
-- Hooks。
-- 多数据库与读写分离。
-- GORM CLI。
-
----
-
-## 十六、最终速查表
-
-```go
-// 创建
-err := gorm.G[User](db).Create(ctx, &user)
-
-// 查单条
-user, err := gorm.G[User](db).
-    Where("id = ?", id).
+article, err := gorm.G[Article](db).
+    Where("id = ?", 1).
     First(ctx)
 
-// 判断不存在
 if errors.Is(err, gorm.ErrRecordNotFound) {
-    // ...
+    fmt.Println("文章不存在")
+    return
 }
 
-// 查列表
-users, err := gorm.G[User](db).
-    Where("active = ?", true).
-    Order("id DESC").
-    Limit(20).
-    Find(ctx)
+if err != nil {
+    log.Println("查询失败：", err)
+    return
+}
 
-// 更新单字段
-rows, err := gorm.G[User](db).
-    Where("id = ?", id).
-    Update(ctx, "active", false)
+fmt.Println(article.Title)
+```
 
-// 更新多字段，包括零值
-rows, err = gorm.G[User](db).
-    Where("id = ?", id).
-    Select("Name", "Active").
-    Updates(ctx, User{
-        Name:   "",
-        Active: false,
-    })
+这里使用了标准库 `errors`，需要导入：
 
-// 删除
-rows, err = gorm.G[User](db).
-    Where("id = ?", id).
-    Delete(ctx)
+```go
+import "errors"
+```
 
-// 预加载关联
-user, err = gorm.G[User](db).
-    Preload("Orders", nil).
-    Where("id = ?", id).
+| 情况                | 含义                           |
+| ------------------- | ------------------------------ |
+| `ErrRecordNotFound` | 查询执行了，但没有找到目标记录 |
+| 其他错误            | 可能是连接、SQL、超时等问题    |
+
+需要记住：
+
+- `First`、`Take`、`Last` 查不到记录会返回 `ErrRecordNotFound`。
+- 使用 `Find` 查询列表时，没有匹配记录通常是空结果，不属于这个错误。
+- 创建、更新、删除等操作，也都需要检查返回的错误。
+
+参考：[官方文档：错误处理](https://gorm.io/zh_CN/docs/error_handling.html)。
+
+## 关联与预加载
+
+### 关联类型
+
+掌握单表操作后，再学习关联：
+
+| 内容         | 解决什么问题           | 博客中的例子         |
+| ------------ | ---------------------- | -------------------- |
+| Belongs To   | 当前记录属于谁         | 文章属于某个作者     |
+| Has One      | 一个对象拥有一个对象   | 用户拥有一份个人资料 |
+| Has Many     | 一个对象拥有多个对象   | 文章拥有多条评论     |
+| Many To Many | 两边都可以对应多个对象 | 文章和标签           |
+
+例如，文章和评论是一对多关系：
+
+```text
+文章 A → 评论 1、评论 2、评论 3
+文章 B → 评论 4、评论 5
+```
+
+参考：[官方文档：Has Many](https://gorm.io/zh_CN/docs/has_many.html)。
+
+### 预加载关联数据
+
+假设 `Article` 模型已经定义了 `Comments` 关联字段，可以写：
+
+```go
+article, err := gorm.G[Article](db).
+    Preload("Comments", nil).
+    Where("id = ?", 1).
     First(ctx)
+```
 
-// 事务
-err = db.Transaction(func(tx *gorm.DB) error {
-    if err := gorm.G[User](tx).Create(ctx, &user); err != nil {
+含义：查询文章时，一并读取它的评论。
+
+普通查询不会自动把所有关联数据都加载出来，`Preload` 通常通过额外查询加载关联数据。
+
+参考：[官方文档：预加载](https://gorm.io/zh_CN/docs/preload.html)。
+
+## 事务
+
+例如，某个操作要求同时完成“创建文章”和“写入操作记录”。如果其中一步失败，需要让整个操作回滚，就可以使用事务。
+
+下面用连续创建两篇文章演示：
+
+```go
+err := db.Transaction(func(tx *gorm.DB) error {
+    first := Article{Title: "第一篇"}
+
+    if err := gorm.G[Article](tx).Create(ctx, &first); err != nil {
         return err
     }
-    return nil
+
+    second := Article{Title: "第二篇"}
+    return gorm.G[Article](tx).Create(ctx, &second)
 })
 
-// 迁移
-err = db.AutoMigrate(&User{}, &Order{})
-
-// 底层连接池
-sqlDB, err := db.DB()
-sqlDB.SetMaxOpenConns(30)
-sqlDB.SetMaxIdleConns(10)
+if err != nil {
+    log.Println("事务失败：", err)
+}
 ```
 
-## 必须牢记的 12 条规则
+核心规则：
 
-1. 新代码优先 `gorm.G[T]`。
-2. 每个 Repository 方法接收 `context.Context`。
-3. 根 `*gorm.DB` 长期复用，不要每个请求重新连接。
-4. 单条查询使用 `First`/`Take`。
-5. 值使用占位符，排序和字段名使用白名单。
-6. struct 查询和更新默认忽略零值。
-7. 更新 `false`、`0`、空字符串时使用 map 或 `Select`。
-8. 所有错误都要检查，找不到记录使用 `errors.Is`。
-9. 多步写操作使用 `db.Transaction`，事务内只用 `tx`。
-10. 关联按需 `Preload`，警惕 N+1。
-11. `AutoMigrate` 不会删除废弃列，生产迁移要可审查。
-12. 优化前先看 SQL、执行计划和指标。
+| 回调结果   | 行为     |
+| ---------- | -------- |
+| 返回 `nil` | 提交事务 |
+| 返回错误   | 回滚事务 |
 
-## 官方资料
+**事务内部使用传进来的 `tx`，让操作属于同一个事务。** 外层 `Transaction()` 返回的错误也需要处理。
 
-- [GORM 官方文档](https://gorm.io/docs/)
-- [官方：The Generics Way](https://gorm.io/docs/the_generics_way.html)
-- [官方：Models](https://gorm.io/docs/models.html)
-- [官方：Create](https://gorm.io/docs/create.html)
-- [官方：Query](https://gorm.io/docs/query.html)
-- [官方：Update](https://gorm.io/docs/update.html)
-- [官方：Delete](https://gorm.io/docs/delete.html)
-- [官方：Preload](https://gorm.io/docs/preload.html)
-- [官方：Context](https://gorm.io/docs/context.html)
-- [官方：Error Handling](https://gorm.io/docs/error_handling.html)
-- [官方：Transactions](https://gorm.io/docs/transactions.html)
-- [官方：Migration](https://gorm.io/docs/migration.html)
-- [官方：Security](https://gorm.io/docs/security.html)
-- [官方：Performance](https://gorm.io/docs/performance.html)
-- [官方：GORM CLI](https://gorm.io/cli/index.html)
-- [GORM GitHub 仓库与 Releases](https://github.com/go-gorm/gorm)
-- [GORM v1.31.1 泛型 API 源码](https://github.com/go-gorm/gorm/blob/v1.31.1/generics.go)
+参考：[官方文档：事务](https://gorm.io/zh_CN/docs/transactions.html)。
+
+## Gin 集成与 Context
+
+在 Gin 的处理函数中，可以这样查询：
+
+```go
+ctx := c.Request.Context()
+
+article, err := gorm.G[Article](db).
+    Where("id = ?", articleID).
+    First(ctx)
+```
+
+其中：
+
+- `c` 是 Gin 的 `*gin.Context`。
+- `articleID` 是已经解析好的文章 ID。
+- `c.Request.Context()` 可以把请求取消等信号传给数据库操作。
+- 需要时，可以在请求 Context 的基础上设置超时。
+
+两套 API 传递 Context 的方式：
+
+```go
+// 泛型 API。
+article, err := gorm.G[Article](db).
+    Where("id = ?", articleID).
+    First(ctx)
+```
+
+```go
+// 传统 API。
+var article Article
+err := db.WithContext(ctx).
+    Where("id = ?", articleID).
+    First(&article).Error
+```
+
+Gin 服务的启动顺序：
+
+```text
+Viper 读取配置
+       ↓
+GORM 连接数据库
+       ↓
+学习阶段准备表结构
+       ↓
+创建 Gin 路由，让处理函数能够使用 db
+       ↓
+启动 HTTP 服务
+```
+
+参考：[官方文档：Context](https://gorm.io/zh_CN/docs/context.html)。
+
+## 学习路径与进阶主题
+
+### 推荐学习路径
+
+```text
+理解 GORM 的职责
+    ↓
+连接数据库
+    ↓
+定义模型
+    ↓
+准备表结构
+    ↓
+增删改查
+    ↓
+错误处理
+    ↓
+关联、事务和 Context
+```
+
+### 练习清单
+
+| 顺序 | 练习                                              |
+| ---- | ------------------------------------------------- |
+| 1    | 成功连接 MySQL，能说明 DSN 每部分的作用           |
+| 2    | 定义 `Article`，说明结构体字段如何对应数据库列    |
+| 3    | 使用 `AutoMigrate` 准备文章表                     |
+| 4    | 插入文章，并读取生成的 ID                         |
+| 5    | 根据 ID 查询，分别处理存在和不存在                |
+| 6    | 查询文章列表，实现排序和分页                      |
+| 7    | 修改标题，再把 `Published` 从 `true` 改成 `false` |
+| 8    | 删除文章，观察 `DeletedAt` 和普通查询结果         |
+| 9    | 给文章添加评论关联，再学习 `Preload`              |
+| 10   | 使用事务，让两次写入一起提交或回滚                |
+
+### 进阶主题
+
+完成基础练习后，可以按实际需求继续阅读：
+
+| 内容               | 用途                                           |
+| ------------------ | ---------------------------------------------- |
+| Hooks              | 在创建、更新、删除前后执行代码                 |
+| Logger             | 查看执行的 SQL 等信息，帮助排查问题            |
+| 原生 SQL           | 在需要时自己编写 SQL，再由 GORM 执行和接收结果 |
+| 索引与约束         | 定义唯一性、外键等规则，并支持查询优化         |
+| Session 与链式操作 | 理解查询状态、会话和方法链的使用方式           |
+| 性能               | 根据实际问题研究批量操作、预编译等选项         |
+
+这些内容可以在遇到具体需求时，沿着[官方文档目录](https://gorm.io/zh_CN/docs/index.html)查阅。

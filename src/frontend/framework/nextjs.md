@@ -246,7 +246,7 @@ export default function DetailId() {
 
 平行路由指的是在同一布局`layout.tsx`中，可以同时渲染多个页面，例如team，analytics等，这个东西跟vue的 `router-view` 类似。很适合做`layout`布局.
 
-![alt text](/assert/nextjs_image/eg.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/sjU6/dfa84c29ea814fb06cec.png)
 
 ### 基本用法
 
@@ -830,7 +830,7 @@ export const config: ProxyConfig = {
 
 CSR 是 Client-Side Rendering，即主要在浏览器中执行 JavaScript 并生成页面 UI。Vue、React、Angular 都能实现 CSR，但这些库或框架并不只能使用 CSR；配合 Nuxt、Next.js、Angular SSR 等工具也可以采用 SSR 或预渲染。
 
-![alt text](/assert/nextjs_image/CSR.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/u9Sc/e0484069ab03cf91c0a9.png)
 
 优点:
 
@@ -851,7 +851,7 @@ CSR 是 Client-Side Rendering，即主要在浏览器中执行 JavaScript 并生
 
 SSR 是 Server-Side Rendering，即在请求期间由服务器生成 HTML。Next.js、Nuxt 等支持 SSR，同时也支持静态生成、客户端渲染和混合策略，不能把整个框架等同于 SSR。
 
-![alt text](/assert/nextjs_image/SSR.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/7Etq/d10e72de5df470f8b6a5.png)
 
 优点：
 
@@ -873,7 +873,7 @@ SSR 是 Server-Side Rendering，即在请求期间由服务器生成 HTML。Next
 
 SSG 是 Static Site Generation，即在构建或预生成阶段生成 HTML。VitePress 主要采用静态生成；Astro、Next.js 等可以按路由混合静态生成、服务端渲染和客户端交互。
 
-![alt text](/assert/nextjs_image/SSG.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/Hv4p/3bee14c08924a146d023.png)
 
 优点：
 
@@ -2046,11 +2046,11 @@ React 扩展了原生 `<form>`，允许通过 `action` 属性绑定函数。绑�
 
 传统的表单提交方式:
 
-![alt text](/assert/nextjs_image/traditional.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/p3Mx/c702b1186e3e56cb2103.png)
 
 服务器函数的用法:
 
-![alt text](/assert/nextjs_image/server-Funciton.png)
+![alt text](https://files.seeusercontent.com/2026/10/31/w3Le/b77f36d6440a939dc4ba.png)
 
 示例:
 
