@@ -2312,7 +2312,7 @@ print(response)
 
 #### 4.3.1.2 Kiwi MCP
 
-`Kiwi Travel MCP` 将 [Kiwi.com](Kiwi.com) 的航班搜索功能直接引入到 AI 对话中. 支持单程/往返、灵活日期、多名乘客以及所有舱位等级. (基于Streamable http)
+`Kiwi Travel MCP` 将 [Kiwi.com](https://www.kiwi.com/) 的航班搜索功能直接引入到 AI 对话中. 支持单程/往返、灵活日期、多名乘客以及所有舱位等级. (基于Streamable http)
 
 ```py
 from langchain.agents import create_agent

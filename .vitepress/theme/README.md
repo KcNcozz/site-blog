@@ -67,11 +67,13 @@ date: 2026-10-21
 ## 验证与发布
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 pnpm exec vitepress build --outDir .vitepress/cache/theme-preview
 ```
 
 开发地址带 `/site-blog/`。检查两种布局切换与刷新恢复、专题与关键词组合筛选及返回、全文搜索、文章锚点与续读、独立正文设置、专注模式、手机抽屉键盘与焦点、浅深色和窄屏宽度。临时构建输出到忽略目录，不改动 `docs/`。
 
-VitePress 1.x 的 `preview` 不采用命令行 `outDir`，会预览配置的 `docs/`；交互验证使用开发服务。正式生成发布内容运行 `pnpm build`，仍输出到 `docs/`。现有 `deploy` 脚本还会提交并推送 Git，不用于普通验证。
+如需预览正式构建，请运行 `pnpm build` 生成 `docs/`，再运行 `pnpm preview`。`docs/` 已由 Git 忽略。
+
+正式发布由 GitHub Actions 的 `.github/workflows/pages.yml` 处理。将源码改动推送到 `main` 后，工作流会按锁文件安装依赖，构建站点，再上传 `docs/` 并部署到 GitHub Pages。可以在仓库的 Actions 页面查看发布结果，或从 `main` 手动运行该工作流。

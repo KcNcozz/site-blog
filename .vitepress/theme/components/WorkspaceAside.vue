@@ -15,7 +15,7 @@ const recent = computed(() => history.value.flatMap(entry => {
 }).slice(0, 3));
 const starters = computed(() => knowledgeConfig.starters.flatMap(item => {
   const article = data.articles.find(entry => normalizeArticlePath(entry.url) === normalizeArticlePath(item.url));
-  return article ? [{ ...article, label: item.label }] : [];
+  return article ? [{ ...article, url: article.url + (item.hash ?? ""), label: item.label }] : [];
 }).slice(0, 4));
 const siblings = computed(() => {
   const current = currentArticle.value;

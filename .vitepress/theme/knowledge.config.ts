@@ -76,7 +76,7 @@ export const knowledgeConfig = {
   starters: [
     { url: "/src/frontend/base/html.html", label: "从 HTML 开始" },
     { url: "/src/backend/Go/go基础.html", label: "Go 语言基础" },
-    { url: "/src/AI/Langchain/RAG.html", label: "认识 RAG" },
+    { url: "/src/AI/Langchain/langchain-for-py.html", hash: "#_5-rag", label: "认识 RAG" },
     { url: "/src/web/git.html", label: "Git 常用操作" },
   ],
   home: {

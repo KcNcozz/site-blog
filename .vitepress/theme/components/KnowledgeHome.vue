@@ -36,7 +36,7 @@ const starters = computed(() => config.starters.flatMap(item => {
   const article = data.articles.find(entry => {
     try { return decodeURI(entry.url) === decodeURI(item.url); } catch { return entry.url === item.url; }
   });
-  return article ? [{ ...article, label: item.label }] : [];
+  return article ? [{ ...article, url: article.url + (item.hash ?? ""), label: item.label }] : [];
 }));
 
 function syncUrl() {
