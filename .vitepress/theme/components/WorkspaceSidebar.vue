@@ -38,6 +38,7 @@ function select(event: MouseEvent, topic: string, group?: string) {
       </details>
     </nav>
     <footer class="ws-sidebar-footer">
+      <a class="ws-about-link" :href="withBase('/commands.html')" @click="emit('navigate')">命令速查 <KnowledgeIcon name="arrow" /></a>
       <p class="ws-library-meta">{{ totalArticles }} 篇笔记 · {{ topics.length }} 个专题<br>共 {{ formattedWords }} 字，持续积累</p>
       <a class="ws-about-link" :href="withBase(knowledgeConfig.site.aboutUrl)" @click="emit('navigate')">关于本站 <KnowledgeIcon name="arrow" /></a>
     </footer>

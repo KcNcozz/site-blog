@@ -4,7 +4,7 @@
 
 1. 找**镜像**：dockerhub：[https://hub.docker.com/](https://hub.docker.com/)
 2. 下载**镜像**：`docker pull XXX:版本` 例如：`docker pull mysql:latest` **注意版本！！！ 注意版本！！！ 注意版本！！！**
-3. 查看本地有哪些镜像 `docker images`
+3. <span id="cmd-list-images">查看本地有哪些镜像</span> `docker images`
 4. 查看运行时的容器   
 - `docker ps `   
 - `docker ps -a`
@@ -14,8 +14,8 @@
 6. 删除容器 `docker rm XXX` (运行时容器不能删除 可以通过添加参数进行删除)
 7. 进入容器内执行命令 `docker exec XXXid` 命令  
     - 交互式 `docker exec -it XXXid bash`
-8. 查看容器日志 `docker logs XXXid `  
-    - 持续输出日志 `docker logs -f XXXid `
+8. <span id="cmd-logs">查看容器日志</span> `docker logs <容器名或ID>`
+    - <span id="cmd-follow-logs">持续查看容器日志</span> `docker logs -f <容器名或ID>`
 9. 停止容器 `docker stop XXXid`
 10. 运行容器 `docker start XXXid `
 
@@ -48,11 +48,11 @@
 ## Docker网络
 
 1. 创建网络 `docker network create 网络名`
-2. 列出网络 `docker network ls`
+2. <span id="cmd-list-networks">列出网络</span> `docker network ls`
 3. 加入网络 
     - 创建时加入 `docker run --network 网络名 镜像名  ` 
 	- 创建后加入 `docker network connect 网络名 容器名/XXXid`
-4. 查看网络详情 `docker network inspect 网络名或ID`
+4. <span id="cmd-inspect-network">查看网络详情</span> `docker network inspect 网络名或ID`
 5. 删除网络 `docker network rm 网络名或ID`
 
 
@@ -74,7 +74,7 @@
 
 1. DockerCompose是用来定义一个或者多个容器运行和应用的工具
 2. 使用`yaml`文件编写（可以使用IDEA 有插件）
-3. 查看版本 `docker compose version`
+3. <span id="cmd-compose-version">查看 Compose 版本</span> `docker compose version`
 4. 运行 `docker compose up` `(docker compose up -d)`
 5. 停止并移除当前 Compose 项目创建的容器和默认网络：`docker compose down`。命名卷默认保留，添加 `--volumes` 才会一并移除；若只想停止而不移除，使用 `docker compose stop`
 6. 常用元素：  

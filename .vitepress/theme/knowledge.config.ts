@@ -1,5 +1,5 @@
 /** Site content and feature switches. Keep this configuration JSON-serializable. */
-export type TopicId = "frontend" | "backend" | "AI" | "demo" | "web" | "other" | "story";
+export type TopicId = string;
 
 export interface KnowledgeTopicDefinition {
   id: TopicId;

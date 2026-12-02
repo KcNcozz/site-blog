@@ -2,6 +2,7 @@
 import { withBase } from "vitepress";
 import { useWorkspace } from "../workspace";
 import KnowledgeIcon from "./KnowledgeIcon.vue";
+import ChapterBookmarks from "./ChapterBookmarks.vue";
 
 const {
   topics, totalArticles, currentTopic, groups, selectedGroup, query, visibleCount,
@@ -15,6 +16,7 @@ const {
       <h1 id="ws-browser-title" tabindex="-1">知识工作台</h1>
       <p class="ws-browser-description">在 {{ topics.length }} 个专题、{{ totalArticles }} 篇笔记中查找知识，继续学习。</p>
     </header>
+    <ChapterBookmarks />
     <label class="ws-browser-search"><KnowledgeIcon name="search" /><input :value="query" type="search" maxlength="200" placeholder="搜索笔记标题、摘要或目录…" aria-label="筛选知识库笔记" @input="setQuery(($event.target as HTMLInputElement).value)"><button v-if="query" class="ws-search-clear" type="button" aria-label="清除搜索关键词" @click="setQuery('')">×</button></label>
     <div class="ws-browser-context"><h2>{{ currentTopic?.label ?? '全部笔记' }}</h2><p>{{ currentTopic?.description ?? '沿着左侧专题浏览，也可以直接搜索你需要的内容。' }}</p></div>
     <div v-if="groups.length" class="ws-group-chips" role="group" :aria-label="`${currentTopic?.label}子目录`">

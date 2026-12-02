@@ -5,6 +5,7 @@ import { data } from "../knowledge.data";
 import { knowledgeConfig as config } from "../knowledge.config";
 import KnowledgeIcon from "./KnowledgeIcon.vue";
 import RecentReading from "./RecentReading.vue";
+import ChapterBookmarks from "./ChapterBookmarks.vue";
 
 const { home, modules } = config;
 const router = useRouter();
@@ -139,6 +140,7 @@ function resetFilters() {
     </div>
 
     <RecentReading v-if="modules.recentReading" />
+    <ChapterBookmarks />
 
     <section v-if="modules.topics" id="knowledge" class="kb-topics-section" aria-labelledby="kb-topics-title">
       <div class="kb-section-heading"><div><h2 id="kb-topics-title">{{ home.topics.title }}</h2><p>{{ home.topics.description }}</p></div><span>{{ home.topics.eyebrow }}</span></div>

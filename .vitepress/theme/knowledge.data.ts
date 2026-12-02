@@ -1,5 +1,5 @@
 import { createContentLoader } from "vitepress";
-import { knowledgeConfig, type TopicId } from "./knowledge.config";
+import { knowledgeConfig, type KnowledgeTopicDefinition, type TopicId } from "./knowledge.config";
 
 export type { TopicId } from "./knowledge.config";
 
@@ -46,8 +46,6 @@ export interface KnowledgeData {
 }
 
 export declare const data: KnowledgeData;
-
-const topicDefinitions = knowledgeConfig.topics;
 
 const htmlEntities: Record<string, string> = {
   "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'",
@@ -107,14 +105,6 @@ function plainText(markdown: string): string {
     .trim();
 }
 
-function readablePath(url: string): string {
-  try {
-    return decodeURIComponent(url);
-  } catch {
-    return url;
-  }
-}
-
 function shorten(text: string, limit = 108): string {
   const characters = Array.from(text);
   return characters.length > limit ? `${characters.slice(0, limit).join("").trimEnd()}…` : text;
@@ -127,22 +117,39 @@ function realDate(value: unknown): string | undefined {
   return Number.isNaN(Date.parse(value)) ? undefined : value;
 }
 
+function getKnowledgeLocation(url: string) {
+  // Keep the empty last segment of an index page, so its directory remains the topic or group.
+  const [, directory, ...parts] = url.slice(1).split("/");
+  const category = parts.length > 0 ? directory : "other";
+  const group = parts.length > 1 ? parts[0] : "";
+  const filename = (parts.at(-1) ?? directory).replace(/\.html$/, "");
+  return { category, group, filename: filename || group || category };
+}
+
+function getKnowledgeTopics(categories: Iterable<string>): KnowledgeTopicDefinition[] {
+  const known = knowledgeConfig.topics;
+  const extra = [...new Set(categories)]
+    .filter((id) => !known.some((topic) => topic.id === id))
+    .sort((a, b) => a.localeCompare(b, "zh-CN"))
+    .map((id) => ({ id, label: id, description: "", icon: "note", code: id, rootGroupLabel: "笔记", groupLabels: {} }));
+  return [...known, ...extra];
+}
+
 export default createContentLoader<KnowledgeData>("src/**/*.md", {
   includeSrc: true,
   transform(pages): KnowledgeData {
+    const topicDefinitions = getKnowledgeTopics(pages.map((page) => getKnowledgeLocation(page.url).category));
     const articles: KnowledgeArticle[] = pages.map((page) => {
       const body = withoutCodeAndFrontmatter(page.src ?? "");
       const text = plainText(body);
-      const path = readablePath(page.url);
-      const category = topicDefinitions.find((topic) => path.startsWith(`/src/${topic.id}/`))
-        ?? topicDefinitions.find((topic) => topic.id === "other")!;
-      const pathParts = path.split("/").filter(Boolean);
-      const groupDirectory = pathParts.length > 3 ? pathParts[2] : "";
+      const { category: categoryId, group: groupDirectory, filename } = getKnowledgeLocation(page.url);
+      const category = topicDefinitions.find((topic) => topic.id === categoryId)!;
       const groupId = `${category.id}/${groupDirectory || "_root"}`;
       const groupLabel = groupDirectory
-        ? category.groupLabels[groupDirectory] ?? groupDirectory : category.rootGroupLabel;
-      const firstHeading = body.match(/^#\s+(.+?)\s*#*\s*$/m)?.[1];
-      const filename = path.split("/").filter(Boolean).pop()?.replace(/\.(?:html|md)$/, "") ?? "未命名笔记";
+        ? Object.hasOwn(category.groupLabels, groupDirectory) ? category.groupLabels[groupDirectory] : groupDirectory
+        : category.rootGroupLabel;
+      const heading = body.match(/^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$|^ {0,3}(\S[^\r\n]*)\r?\n {0,3}=+[ \t]*$/m);
+      const firstHeading = heading?.[1] ?? heading?.[2];
       const title = plainText(typeof page.frontmatter.title === "string" ? page.frontmatter.title : "")
         || plainText(firstHeading ?? "") || filename;
       const prose = plainText(body.replace(/^#{1,6}\s+.*$/gm, ""));

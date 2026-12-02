@@ -12,7 +12,7 @@
 - `home`：首页各模块文案和每次显示的笔记数量。
 - `modules`：首页各区块、最近阅读、文章进度、相关推荐、同系列目录开关。
 
-关闭笔记索引后，专题卡片会直接进入该专题首篇文章。导航和文章侧边栏仍在 `.vitepress/config.mts` 维护。
+关闭笔记索引后，专题卡片会直接进入该专题首篇文章。顶部导航、默认侧边栏和工作台共用 `src/` 的文章发现规则。
 
 ## 文件分工
 
@@ -20,7 +20,8 @@
 - `WorkspaceLayout.vue`：工作台的独立应用外壳、全文搜索、导航抽屉、阅读区和专注模式。
 - `workspace.ts`：每个工作台实例的筛选状态、路由与 URL 同步。
 - `components/WorkspaceSidebar.vue`、`WorkspaceBrowser.vue`、`WorkspaceAside.vue`：专题树、笔记浏览区和上下文辅助栏。
-- `knowledge.data.ts`：构建时扫描 `src/**/*.md`，生成标题、摘要、字数、阅读时间与分组；不携带文章正文。
+- `knowledge.data.ts`：扫描 `src/**/*.md`，生成两套布局共用的标题、路径与分组，以及摘要、字数和阅读时间。
+- `navigation.ts`：使用共用目录构建默认布局的顶部导航和侧边栏。
 - `components/KnowledgeHome.vue`：专题、子目录、关键词筛选与逐步加载；筛选条件保存在 URL，可刷新和返回恢复。
 - `components/ThemeSettings.vue`、`preferences.ts`：统一主题与阅读偏好，兼容原来的三项存储键。
 - `components/DocReadingTools.vue`：面包屑、字数和估算阅读时间。
@@ -31,9 +32,9 @@
 
 ## 内容与分组
 
-文章放入配置中的 `src/<专题>/` 即可进入索引。一级子目录自动形成分组，例如 `src/frontend/base/` 对应 `frontend/base`；直属文章归该专题的根分组。分组名优先使用 `topics[].groupLabels`，未配置时显示目录名，空目录不展示。
+文章放入 `src/<专题>/` 即可进入侧边栏和工作台。一级子目录自动形成分组，例如 `src/frontend/base/` 对应 `frontend/base`；直属文章归该专题的根分组。分组名优先使用 `topics[].groupLabels`，未配置时显示目录名，空目录不展示。
 
-新增专题时，在 `knowledge.config.ts` 添加专题及其 `TopicId`，并按需配置导航、侧边栏。图标使用 `KnowledgeIcon.vue` 内置名称，未知名称回退为笔记图标。链接由 `withBase` 添加部署路径。
+新增专题的目录名默认用作专题名称。可以在 `knowledge.config.ts` 配置专题和分组的名称及顺序，也可以在 `navigation.ts` 设置顶部导航快捷链接。链接统一添加 `/site-blog/` 部署路径。
 
 标题依次取 `frontmatter.title`、第一个一级标题、文件名；摘要优先使用 `frontmatter.description`。可添加：
 
@@ -64,6 +65,12 @@ date: 2026-10-21
 
 阅读历史存于 `knowledge-reading-history`，最多保存 5 篇，首页展示最近 3 篇。只有真实读者滚动才更新位置，切页初始化不会清空旧进度；再次打开文章后点击“继续上次阅读”恢复，优先按标题锚点与偏移定位。首页可清除历史。所有状态都在浏览器本地，无需服务端，可用于 GitHub Pages。
 
+## 章节收藏与命令速查
+
+点击笔记中二至四级标题旁的书签即可收藏或取消收藏该节。两种布局的首页都有「章节收藏」，可以回到原位置或移除条目。收藏保存在当前浏览器的 `knowledge-chapter-bookmarks` 中，与最近阅读独立。
+
+普通导航和工作台侧栏都提供「命令速查」。速查页从 Git 和 Docker 原笔记提取任务与命令。要收录一条，将该行的任务名包在 `<span id="cmd-唯一标识">任务名</span>` 内，其后第一个行内代码就是要复制的命令。保留这个标识可以让「原文」链接在移动章节后继续有效。
+
 ## 验证与发布
 
 ```sh
@@ -75,5 +82,12 @@ pnpm exec vitepress build --outDir .vitepress/cache/theme-preview
 开发地址带 `/site-blog/`。检查两种布局切换与刷新恢复、专题与关键词组合筛选及返回、全文搜索、文章锚点与续读、独立正文设置、专注模式、手机抽屉键盘与焦点、浅深色和窄屏宽度。临时构建输出到忽略目录，不改动 `docs/`。
 
 如需预览正式构建，请运行 `pnpm build` 生成 `docs/`，再运行 `pnpm preview`。`docs/` 已由 Git 忽略。
+
+发布前会检查生成的站内链接、锚点和图片，并对实际搜索索引执行中英文查询回归。可以在构建后运行：
+
+```sh
+python3 scripts/check-site.py docs https://kcncozz.github.io/site-blog/
+node scripts/check-search.mjs
+```
 
 正式发布由 GitHub Actions 的 `.github/workflows/pages.yml` 处理。将源码改动推送到 `main` 后，工作流会按锁文件安装依赖，构建站点，再上传 `docs/` 并部署到 GitHub Pages。可以在仓库的 Actions 页面查看发布结果，或从 `main` 手动运行该工作流。

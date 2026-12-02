@@ -168,10 +168,10 @@ HTTPS 的令牌通常交给系统凭据管理器或 Git credential helper 保存
 
 | 目标                       | 命令                                      | 影响                             |
 | -------------------------- | ----------------------------------------- | -------------------------------- |
-| 取消暂存，保留工作区修改   | `git restore --staged <file>`             | 只更新暂存区                     |
+| <span id="cmd-unstage">取消暂存，保留工作区修改</span>   | `git restore --staged <file>`             | 只更新暂存区                     |
 | 丢弃未暂存修改             | `git restore <file>`                      | 覆盖工作区文件                   |
-| 修改最近一次本地提交       | `git commit --amend`                      | 创建新的提交替换原提交           |
-| 撤销已经共享的提交         | `git revert <commit>`                     | 新建一个反向提交，不改写已有历史 |
+| <span id="cmd-amend">修改最近一次本地提交</span>       | `git commit --amend`                      | 创建新的提交替换原提交           |
+| <span id="cmd-revert">撤销已经共享的提交</span>         | `git revert <commit>`                     | 新建一个反向提交，不改写已有历史 |
 | 移动本地分支并保留修改     | `git reset --soft` 或 `git reset --mixed` | 改写本地分支位置                 |
 | 连同暂存区和工作区一起回退 | `git reset --hard`                        | 会丢弃未提交修改，风险最高       |
 

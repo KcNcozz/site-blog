@@ -1,0 +1,130 @@
+.kb-chapter-bookmark-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  margin-inline-start: 6px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--vp-c-text-2);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.kb-chapter-bookmark-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.kb-chapter-bookmark-toggle:hover,
+.kb-chapter-bookmark-toggle[aria-pressed="true"] {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.kb-chapter-bookmark-toggle[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.kb-chapter-bookmarks {
+  margin: 0 0 24px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--kb-surface);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.kb-chapter-bookmarks summary {
+  padding: 10px 16px;
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kb-chapter-bookmarks summary span {
+  margin-inline-start: 6px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.kb-chapter-bookmarks ul {
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+}
+
+.kb-chapter-bookmarks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vp-c-divider);
+  line-height: 1.6;
+}
+
+.kb-chapter-bookmarks li a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.kb-chapter-bookmark-source {
+  display: block;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+
+.kb-chapter-bookmarks li button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kb-chapter-bookmarks li button:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.kb-chapter-bookmarks p {
+  margin: 0;
+  padding: 0 16px 14px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+
+.kb-chapter-bookmark-toggle:focus-visible,
+.kb-chapter-bookmarks :is(summary, a, button):focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .kb-chapter-bookmark-toggle {
+    width: 44px;
+    height: 34px;
+  }
+
+  .kb-chapter-bookmarks li button {
+    min-height: 44px;
+  }
+}
+
+@media print {
+  .kb-chapter-bookmark-toggle,
+  .kb-chapter-bookmarks {
+    display: none;
+  }
+}
