@@ -1,0 +1,14 @@
+diff --git a/dist/client/theme-default/composables/outline.js b/dist/client/theme-default/composables/outline.js
+index 6746cc170c65ffa4f0439d2e8f8cdaa85e36e156..d3421588447993337ff1dfbebeb8b36c4487f40f 100644
+--- a/dist/client/theme-default/composables/outline.js
++++ b/dist/client/theme-default/composables/outline.js
+@@ -72,7 +72,8 @@ export function useActiveAnchor(container, marker) {
+         window.removeEventListener('scroll', onScroll);
+     });
+     function setActiveLink() {
+-        if (!isAsideEnabled.value) {
++        // A queued scroll or animation frame can outlive the outline's DOM refs.
++        if (!container.value || !marker.value || !isAsideEnabled.value) {
+             return;
+         }
+         const scrollY = window.scrollY;

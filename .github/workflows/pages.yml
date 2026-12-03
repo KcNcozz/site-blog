@@ -40,6 +40,12 @@ jobs:
       - name: Check local search results
         run: node scripts/check-search.mjs
 
+      - name: Install Chromium for the outline check
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Check outline navigation in both layouts
+        run: node scripts/check-outline.mjs
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/

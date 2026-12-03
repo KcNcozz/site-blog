@@ -90,4 +90,11 @@ python3 scripts/check-site.py docs https://kcncozz.github.io/site-blog/
 node scripts/check-search.mjs
 ```
 
+目录高亮另有 Chromium 回归测试，覆盖长文滚动后返回首页、两套布局切换和章节深链接刷新。首次运行前安装测试浏览器，也可用 `CHROME_BIN` 指向本机 Chrome。
+
+```sh
+pnpm exec playwright install --only-shell chromium
+node scripts/check-outline.mjs
+```
+
 正式发布由 GitHub Actions 的 `.github/workflows/pages.yml` 处理。将源码改动推送到 `main` 后，工作流会按锁文件安装依赖，构建站点，再上传 `docs/` 并部署到 GitHub Pages。可以在仓库的 Actions 页面查看发布结果，或从 `main` 手动运行该工作流。
