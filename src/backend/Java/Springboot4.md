@@ -1,4 +1,4 @@
-# Spring Boot 4 总结(未完结)
+# SpringBoot 4(未完结)
 
 > B站视频: 【SpringBoot4从入门到精通，适合小白的SpringBoot4视频教程】https://www.bilibili.com/video/BV1iykjB1Ewc?p=71&vd_source=d5a73cbf63be82bcd42f6a9334c817b2
 >

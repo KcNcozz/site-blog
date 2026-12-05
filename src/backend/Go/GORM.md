@@ -1,4 +1,4 @@
-# GORM 基础与常用操作
+# GORM
 
 面向 Go、Gin、MySQL 项目的 GORM 入门与日常查询参考。
 

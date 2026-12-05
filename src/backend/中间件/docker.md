@@ -5,30 +5,32 @@
 1. 找**镜像**：dockerhub：[https://hub.docker.com/](https://hub.docker.com/)
 2. 下载**镜像**：`docker pull XXX:版本` 例如：`docker pull mysql:latest` **注意版本！！！ 注意版本！！！ 注意版本！！！**
 3. <span id="cmd-list-images">查看本地有哪些镜像</span> `docker images`
-4. 查看运行时的容器   
-- `docker ps `   
+4. 查看运行时的容器
+
+- `docker ps `
 - `docker ps -a`
-5. 创建并运行容器 `docker run XXX` 例如：`docker run nginx:latest` 
-    - 后台运行 `docker run -d XXX `
-    - 交互式运行 `docker run -it XXX`
+
+5. 创建并运行容器 `docker run XXX` 例如：`docker run nginx:latest`
+   - 后台运行 `docker run -d XXX `
+   - 交互式运行 `docker run -it XXX`
 6. 删除容器 `docker rm XXX` (运行时容器不能删除 可以通过添加参数进行删除)
-7. 进入容器内执行命令 `docker exec XXXid` 命令  
-    - 交互式 `docker exec -it XXXid bash`
+7. 进入容器内执行命令 `docker exec XXXid` 命令
+   - 交互式 `docker exec -it XXXid bash`
 8. <span id="cmd-logs">查看容器日志</span> `docker logs <容器名或ID>`
-    - <span id="cmd-follow-logs">持续查看容器日志</span> `docker logs -f <容器名或ID>`
+   - <span id="cmd-follow-logs">持续查看容器日志</span> `docker logs -f <容器名或ID>`
 9. 停止容器 `docker stop XXXid`
 10. 运行容器 `docker start XXXid `
 
-
 ::: tip 请解决一下问题？
+
 1. 如何找到需要发布的端口？
 2. 如何知道需要挂载的目录？
-:::
+   :::
 
 ## run命令详解
 
 1. `-p` 端口映射 默认容器端口和宿主机端口不连通 `docker run -p 宿主机端口:容器端口`
-若想发布多个端口 `docker run -p 宿主机端口1:容器端口1 -p 宿主机端口2:容器端口2`
+   若想发布多个端口 `docker run -p 宿主机端口1:容器端口1 -p 宿主机端口2:容器端口2`
 2. `-v` 数据卷 用于宿主机和容器之间的 数据共享（同步）`docker run -v 宿主机目录:容器目录`
 3. `-e` 设置环境变量，例如 `docker run -e 变量名=变量值 镜像名`。密码等敏感值不应直接写进文章、脚本或 Compose 文件；本地可使用不提交版本库且权限受控的 `--env-file`，生产环境应使用平台的 Secret 管理能力
 4. `--name` 给容器命名 `docker run --name 定义的容器名 镜像名`
@@ -36,32 +38,30 @@
 
 ## 数据卷高级
 
-1. 别名 `docker run -v 别名:容器目录 镜像名` 这样不需要再写宿主机目录 直接用别名代替  docker会自己在宿主机创建一个目录
+1. 别名 `docker run -v 别名:容器目录 镜像名` 这样不需要再写宿主机目录 直接用别名代替 docker会自己在宿主机创建一个目录
 2. 创建数据卷 `docker volume create XXX` (用的不多)
 3. 删除数据卷 `docker volume rm XXX` (用的不多)
 4. 例如创建 MySQL 8.4 LTS 容器：`docker run -d -v mysql_data:/var/lib/mysql -p 3306:3306 --env-file mysql.env --restart always --name blog_mysql mysql:8.4`
 5. eg:创建Redis脚本 `docker run -d -v redis_data:/data -p 6379:6379 --restart always --name blog_redis redis:7.0 redis-server --appendonly yes`
 6. 例如运行已构建的 Java 应用：`docker run -d -p 7777:7777 -v /usr/blog:/usr/blog --restart always --name sg_blog eclipse-temurin:21-jre java -jar /usr/blog/sangeng-blog-1.0-SNAPSHOT.jar`  
-排查镜像环境时可启动一个临时容器：`docker run --rm -it -v /usr/blog:/usr/blog --name sg_blog_debug eclipse-temurin:21-jre sh`。调试容器使用不同名称，避免与正在运行的 `sg_blog` 冲突。
-
+   排查镜像环境时可启动一个临时容器：`docker run --rm -it -v /usr/blog:/usr/blog --name sg_blog_debug eclipse-temurin:21-jre sh`。调试容器使用不同名称，避免与正在运行的 `sg_blog` 冲突。
 
 ## Docker网络
 
 1. 创建网络 `docker network create 网络名`
 2. <span id="cmd-list-networks">列出网络</span> `docker network ls`
-3. 加入网络 
-    - 创建时加入 `docker run --network 网络名 镜像名  ` 
-	- 创建后加入 `docker network connect 网络名 容器名/XXXid`
+3. 加入网络
+   - 创建时加入 `docker run --network 网络名 镜像名  `
+   - 创建后加入 `docker network connect 网络名 容器名/XXXid`
 4. <span id="cmd-inspect-network">查看网络详情</span> `docker network inspect 网络名或ID`
 5. 删除网络 `docker network rm 网络名或ID`
-
 
 ## DockerFile（用于构建镜像）
 
 1. 构建镜像 `docker build -t 镜像名:镜像标签 -f 基于的DockerFile文件的文件名 DockerFile文件路径` eg: `docker build -t hello:1.0 -f helloworld .`
 2. `FROM` 定义基础镜像 `FROM 镜像名:标签名`，例如 `FROM debian:bookworm-slim`
 3. `CMD` 容器 运行时 的默认命令 可以被`docker run`后面的命令覆盖
-作用时机为：**容器运行的时候**
+   作用时机为：**容器运行的时候**
 4. `ENV` 用于定义环境变量 `ENV 变量名="变量值"`
 5. `WORKDIR` 用于设置当前的工作目录 如果该目录不存在则自动创建（若文件在OSS等网络路径 则可能不会解压 拿不准就自己调试）
 6. `RUN` 构建时使用的命令
@@ -77,18 +77,17 @@
 3. <span id="cmd-compose-version">查看 Compose 版本</span> `docker compose version`
 4. 运行 `docker compose up` `(docker compose up -d)`
 5. 停止并移除当前 Compose 项目创建的容器和默认网络：`docker compose down`。命名卷默认保留，添加 `--volumes` 才会一并移除；若只想停止而不移除，使用 `docker compose stop`
-6. 常用元素：  
-    - command 覆盖容器启动后的默认命令  
-    - environment 指定环境变量 `(docker run -e)`
-    - image 指定镜像   
-    - networks 指定网络 `(docker run --network)`
-    - ports 指定发布端口 `(docker run -p)`
-    - volumes 指定数据卷 `(docker run -v)` 
-    - restart 指定重启策略 `(docker run --restart)`
+6. 常用元素：
+   - command 覆盖容器启动后的默认命令
+   - environment 指定环境变量 `(docker run -e)`
+   - image 指定镜像
+   - networks 指定网络 `(docker run --network)`
+   - ports 指定发布端口 `(docker run -p)`
+   - volumes 指定数据卷 `(docker run -v)`
+   - restart 指定重启策略 `(docker run --restart)`
 
 ## 问题
 
 如何理解Dockerfile和DockerCompose？
 
 [https://blog.csdn.net/londa/article/details/91815208](https://blog.csdn.net/londa/article/details/91815208)
-
