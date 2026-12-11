@@ -35,7 +35,7 @@ jobs:
         run: pnpm build
 
       - name: Check internal links and images
-        run: python3 scripts/check-site.py docs https://kcncozz.github.io/site-blog/
+        run: python3 scripts/check-site.py docs https://kcncozz.cv/
 
       - name: Check local search results
         run: node scripts/check-search.mjs

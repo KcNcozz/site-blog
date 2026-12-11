@@ -29,7 +29,7 @@ export default defineConfig({
     // Restore visual preferences before first paint; storage may be unavailable.
     ["script", {}, preferenceRestoreScript],
     // SEO优化
-    ["link", { rel: "icon", href: "/site-blog/favicon.ico" }], // 修改图标
+    ["link", { rel: "icon", href: "/favicon.ico" }], // 修改图标
     ["meta", { name: "theme-color", content: "#3eaf7c" }],
     ["meta", { name: "apple-mobile-web-app-capable", content: "yes" }],
     [
@@ -45,7 +45,7 @@ export default defineConfig({
   ],
   // 站点地图 SEO
   sitemap: {
-    hostname: "https://kcncozz.github.io/site-blog/",
+    hostname: "https://kcncozz.cv/",
   },
 
   markdown: {
@@ -61,7 +61,7 @@ export default defineConfig({
   },
 
   description: knowledgeConfig.site.description,
-  base: "/site-blog/",
+  base: "/",
   outDir: "docs", // 修改构建输出目录
   themeConfig: {
     logo: "/logo.png",

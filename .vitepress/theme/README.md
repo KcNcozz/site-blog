@@ -1,6 +1,6 @@
 # 知识库主题维护
 
-主题扩展 VitePress 默认主题，保留原 Markdown、文章 URL、侧边栏和 GitHub Pages 的 `/site-blog/` 部署路径。
+主题扩展 VitePress 默认主题，保留原 Markdown、文章目录结构和侧边栏。站点通过 GitHub Pages 发布在 `https://kcncozz.cv/` 的根路径。
 
 ## 配置入口
 
@@ -34,7 +34,7 @@
 
 文章放入 `src/<专题>/` 即可进入侧边栏和工作台。一级子目录自动形成分组，例如 `src/frontend/base/` 对应 `frontend/base`；直属文章归该专题的根分组。分组名优先使用 `topics[].groupLabels`，未配置时显示目录名，空目录不展示。
 
-新增专题的目录名默认用作专题名称。可以在 `knowledge.config.ts` 配置专题和分组的名称及顺序，也可以在 `navigation.ts` 设置顶部导航快捷链接。链接统一添加 `/site-blog/` 部署路径。
+新增专题的目录名默认用作专题名称。可以在 `knowledge.config.ts` 配置专题和分组的名称及顺序，也可以在 `navigation.ts` 设置顶部导航快捷链接。导航链接从站点根路径开始，例如 `/src/web/git.html`。
 
 标题依次取 `frontmatter.title`、第一个一级标题、文件名；摘要优先使用 `frontmatter.description`。可添加：
 
@@ -79,14 +79,14 @@ pnpm dev
 pnpm exec vitepress build --outDir .vitepress/cache/theme-preview
 ```
 
-开发地址带 `/site-blog/`。检查两种布局切换与刷新恢复、专题与关键词组合筛选及返回、全文搜索、文章锚点与续读、独立正文设置、专注模式、手机抽屉键盘与焦点、浅深色和窄屏宽度。临时构建输出到忽略目录，不改动 `docs/`。
+开发地址使用根路径 `/`。检查两种布局切换与刷新恢复、专题与关键词组合筛选及返回、全文搜索、文章锚点与续读、独立正文设置、专注模式、手机抽屉键盘与焦点、浅深色和窄屏宽度。临时构建输出到忽略目录，不改动 `docs/`。
 
 如需预览正式构建，请运行 `pnpm build` 生成 `docs/`，再运行 `pnpm preview`。`docs/` 已由 Git 忽略。
 
 发布前会检查生成的站内链接、锚点和图片，并对实际搜索索引执行中英文查询回归。可以在构建后运行：
 
 ```sh
-python3 scripts/check-site.py docs https://kcncozz.github.io/site-blog/
+python3 scripts/check-site.py docs https://kcncozz.cv/
 node scripts/check-search.mjs
 ```
 

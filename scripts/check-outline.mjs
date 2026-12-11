@@ -6,7 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
 const build = resolve(process.argv[2] ?? "docs");
-const base = "/site-blog/";
+const base = "/";
 const note = "src/web/git.html";
 const section = "根据目标选择撤销命令";
 const viewport = { width: 1440, height: 900 };
